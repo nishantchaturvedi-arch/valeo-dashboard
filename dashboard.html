@@ -11114,7 +11114,13 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   </div>
   <div class="tk-card"><div class="tk-card-h"><span id="od-chx-title">🔀 Channel × new vs repeat</span></div>
    <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl od-tbl" id="od-chx-tbl"></table></div></div>
-  <div class="tk-card"><div class="tk-card-h"><span>📅 Monthly breakdown <span style="font-weight:500;color:var(--text3)">· by the date the order was placed · click a month for its packages</span></span></div>
+  <div class="tk-card"><div class="tk-card-h"><span>🔁 Package conversions <span style="font-weight:500;color:var(--text3)">· customers grouped by the month and package of their <b>first ever</b> order · did they later book a bigger plan?</span></span></div>
+   <div class="tk-kpis" id="od-cv-kpis" style="padding:10px 12px 0"></div>
+   <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl od-tbl" id="od-cv-tbl"></table></div>
+   <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:8px 12px">A customer is counted once, in the month of their first order, under the package type of that first order (its main package) and the channel it came from (🛍️ Mumzworld or Valeo direct).
+    <b style="color:var(--text2)">Hourly → Weekly</b> = of the customers whose first order was hourly, how many later placed a weekly-plan order (any channel); same for → Monthly. <b style="color:var(--text2)">Weekly → Monthly</b> = first order weekly, later a monthly plan.
+    "Any upgrade" counts a customer once even if they went to both. Recent months have had less time to convert. Customers whose first order was another package (e.g. elderly care) are left out.</div></div>
+  <div class="tk-card"><div class="tk-card-h"><span>📦 Package mix · 🛍️ Mumzworld vs Valeo <span style="font-weight:500;color:var(--text3)">· orders and revenue by order date · click a month for its packages</span></span></div>
    <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl od-tbl" id="od-month-tbl"></table></div></div>
   <div class="tk-card"><div class="tk-card-h"><span id="od-pkg-title">📦 Package breakdown</span></div>
    <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl od-tbl" id="od-pkg-tbl"></table></div></div>
@@ -23948,24 +23954,26 @@ function odRender(){
       + ((K.ch.b2b.newN + K.ch.b2b.repN) ? cxRow('Other B2B', K.ch.b2b) : '')
       + cxRow('Total', allX, true) + '</tbody>';
   }
-  // monthly table
-  var h1 = '<thead><tr class="od-h1"><th></th><th colspan="3">All orders</th><th colspan="2" class="od-grp">New orders</th><th colspan="2" class="od-grp">Repeat orders</th><th colspan="2" class="od-grp">Customers</th><th colspan="4" class="od-grp">🛍️ Mumzworld · New / Repeat</th><th colspan="4" class="od-grp">Direct · New / Repeat</th><th colspan="2" class="od-grp">Other B2B</th></tr>'
-    + '<tr><th>Month</th><th>Orders</th><th>Revenue</th><th>AOV</th><th class="od-grp">Count</th><th>Revenue</th><th class="od-grp">Count</th><th>Revenue</th><th class="od-grp">New</th><th>Repeat</th>'
-    + '<th class="od-grp">New</th><th>New rev</th><th>Repeat</th><th>Repeat rev</th><th class="od-grp">New</th><th>New rev</th><th>Repeat</th><th>Repeat rev</th><th class="od-grp">Count</th><th>Revenue</th></tr></thead><tbody>';
-  var row = function(label, a, cls, click){
-    return '<tr class="' + (cls||'') + '"' + (click ? ' onclick="odPick(\'' + click + '\')"' : '') + '><td><b>' + label + '</b></td>'
-      + '<td>' + n0(a.n) + '</td><td><b>' + n0(a.rev) + '</b></td><td>' + avg(a.rev, a.n) + '</td>'
-      + '<td class="od-grp">' + n0(a.newN) + '</td><td>' + n0(a.newRev) + '</td>'
-      + '<td class="od-grp">' + n0(a.repN) + '</td><td>' + n0(a.repRev) + '</td>'
-      + '<td class="od-grp">' + n0(a.newCust) + '</td><td>' + n0(a.repCust) + '</td>'
-      + '<td class="od-grp">' + n0(a.ch.mumz.newN) + '</td><td>' + n0(a.ch.mumz.newRev) + '</td><td>' + n0(a.ch.mumz.repN) + '</td><td>' + n0(a.ch.mumz.repRev) + '</td>'
-      + '<td class="od-grp">' + n0(a.ch.direct.newN) + '</td><td>' + n0(a.ch.direct.newRev) + '</td><td>' + n0(a.ch.direct.repN) + '</td><td>' + n0(a.ch.direct.repRev) + '</td>'
-      + '<td class="od-grp">' + n0(a.b2bN) + '</td><td>' + n0(a.b2bRev) + '</td></tr>';
+  // package mix by month: Mumzworld vs Valeo (direct) × Monthly / Weekly / Hourly
+  var TY = ['Monthly','Weekly','Hourly'], CH = [['mumz','🛍️ Mumzworld'],['direct','Valeo (direct)']];
+  var mix = function(list){ var o = {n:list.length, rev:0}; CH.forEach(function(c){ o[c[0]] = {n:0, rev:0}; TY.concat('Other').forEach(function(y){ o[c[0]][y] = {n:0, rev:0}; }); });
+    list.forEach(function(c){ o.rev += c.rev; var x = o[c.chan]; if(!x) return; var y = odPkgType(c.pkg); x.n++; x.rev += c.rev; x[y].n++; x[y].rev += c.rev; }); return o; };
+  var showCh = CH.filter(function(c){ return !chan || c[0] === chan; });
+  var h1 = '<thead><tr class="od-h1"><th></th><th colspan="2">All</th>' + showCh.map(function(c){ return '<th colspan="8" class="od-grp">' + c[1] + '</th>'; }).join('') + '</tr>'
+    + '<tr class="od-h1"><th></th><th></th><th></th>' + showCh.map(function(){ return TY.map(function(y, k){ return '<th colspan="2"' + (k ? '' : ' class="od-grp"') + '>' + y + '</th>'; }).join('') + '<th colspan="2">Total</th>'; }).join('') + '</tr>'
+    + '<tr><th>Month</th><th>Orders</th><th>Revenue</th>' + showCh.map(function(){ return TY.concat('Total').map(function(y, k){ return '<th' + (k ? '' : ' class="od-grp"') + '>Orders</th><th>Revenue</th>'; }).join(''); }).join('') + '</tr></thead><tbody>';
+  var row = function(label, list, cls, click){
+    var a = mix(list), share = function(v, tot){ return tot ? ' <span style="color:var(--text3);font-size:10px">' + Math.round(v / tot * 100) + '%</span>' : ''; };
+    return '<tr class="' + (cls||'') + '"' + (click ? ' onclick="odPick(\'' + click + '\')"' : '') + '><td><b>' + label + '</b></td><td>' + n0(a.n) + '</td><td><b>' + n0(a.rev) + '</b></td>'
+      + showCh.map(function(c){ var x = a[c[0]];
+          return TY.map(function(y, k){ return '<td' + (k ? '' : ' class="od-grp"') + '>' + n0(x[y].n) + share(x[y].n, x.n) + '</td><td>' + n0(x[y].rev) + '</td>'; }).join('')
+            + '<td><b>' + n0(x.n) + '</b></td><td><b>' + n0(x.rev) + '</b></td>'; }).join('') + '</tr>';
   };
   mt.innerHTML = months.length
-    ? h1 + months.map(function(m){ return row(plMonthLabel(m), odAgg(byM[m]), 'od-click' + (m === sel.value ? ' od-sel' : ''), m); }).join('')
-      + row('Total', odAgg(orders), 'od-tot') + '</tbody>'
+    ? h1 + months.map(function(m){ return row(plMonthLabel(m), byM[m], 'od-click' + (m === sel.value ? ' od-sel' : ''), m); }).join('')
+      + row('Total', orders, 'od-tot') + '</tbody>'
     : '<tbody><tr><td class="tk-empty">No orders.</td></tr></tbody>';
+  odConversions(chan, R, sel.value);
   var tot = mt.querySelector('tr.od-tot'); if(tot) tot.style.cssText = 'background:var(--bg3);font-weight:700';
   // package breakdown for the selected month
   var byP = {}; selList.forEach(function(c){ (byP[c.pkg] = byP[c.pkg] || []).push(c); });
@@ -23991,6 +23999,46 @@ function odRender(){
   document.getElementById('od-pkg-tbl').innerHTML = pk.length ? ph + body + prow('Total', '', K, true) + '</tbody>' : '<tbody><tr><td class="tk-empty">No orders for this month.</td></tr></tbody>';
   document.getElementById('od-note').textContent = 'Amounts in ' + cur$ + ' · ' + VC.name;
   odCharts(R ? 'range' : sel.value, selList, byM, months);
+}
+// ── Conversions: first package of each customer → did they later book weekly / monthly ──
+function odConversions(chan, R, selM){
+  var tb = document.getElementById('od-cv-tbl'); if(!tb) return;
+  var byC = {};
+  odOrders().forEach(function(c){ (byC[c.cust] = byC[c.cust] || []).push(c); });
+  var cohorts = {}, n0 = function(x){ return Math.round(x||0).toLocaleString(); };
+  var blank = function(){ var o = {}; ['mumz','direct'].forEach(function(k){ o[k] = {H:0, HW:0, HM:0, HU:0, W:0, WM:0, M:0, list:[]}; }); return o; };
+  Object.keys(byC).forEach(function(k){
+    var L = byC[k].sort(function(a,b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id).localeCompare(String(b.id), undefined, {numeric:true}); });
+    var f = L[0], ft = odPkgType(f.pkg); if(ft === 'Other' || (f.chan !== 'mumz' && f.chan !== 'direct')) return;
+    if(chan && f.chan !== chan) return;
+    if(R && (f.date < _od.from || f.date > _od.to)) return;
+    var later = L.slice(1).filter(function(c){ return c.id !== f.id; }).map(function(c){ return {t:odPkgType(c.pkg), d:c.date}; });
+    var hasW = later.some(function(x){ return x.t === 'Weekly'; }), hasM = later.some(function(x){ return x.t === 'Monthly'; });
+    var x = (cohorts[f.month] = cohorts[f.month] || blank())[f.chan];
+    if(ft === 'Hourly'){ x.H++; if(hasW) x.HW++; if(hasM) x.HM++; if(hasW || hasM) x.HU++; }
+    else if(ft === 'Weekly'){ x.W++; if(hasM) x.WM++; }
+    else x.M++;
+    x.list.push({name:f.name, first:ft, date:f.date, toW:hasW, toM:hasM, orders:L.length, rev:L.reduce(function(s,c){ return s + c.rev; }, 0)});
+  });
+  var months = Object.keys(cohorts).sort().reverse(), tot = blank();
+  months.forEach(function(m){ ['mumz','direct'].forEach(function(k){ var a = cohorts[m][k], b = tot[k]; ['H','HW','HM','HU','W','WM','M'].forEach(function(f){ b[f] += a[f]; }); }); });
+  var pc = function(a, b){ return b ? Math.round(a / b * 100) + '%' : '—'; };
+  var cell = function(a, b, first){ return '<td' + (first ? ' class="od-grp"' : '') + '>' + (a ? '<b>' + n0(a) + '</b> <span style="color:var(--text3);font-size:10px">' + pc(a, b) + '</span>' : (b ? '0' : '—')) + '</td>'; };
+  var CH = [['mumz','🛍️ Mumzworld'],['direct','Valeo (direct)']].filter(function(c){ return !chan || c[0] === chan; });
+  var head = '<thead><tr class="od-h1"><th></th>' + CH.map(function(c){ return '<th colspan="7" class="od-grp">' + c[1] + '</th>'; }).join('') + '</tr>'
+    + '<tr class="od-h1"><th></th>' + CH.map(function(){ return '<th colspan="4" class="od-grp">First order hourly</th><th colspan="2" class="od-grp">First order weekly</th><th class="od-grp">First monthly</th>'; }).join('') + '</tr>'
+    + '<tr><th>First-order month</th>' + CH.map(function(){ return '<th class="od-grp">Customers</th><th>→ Weekly</th><th>→ Monthly</th><th>Any upgrade</th><th class="od-grp">Customers</th><th>→ Monthly</th><th class="od-grp">Customers</th>'; }).join('') + '</tr></thead><tbody>';
+  var row = function(label, o, cls){ return '<tr class="' + (cls||'') + '"><td><b>' + label + '</b></td>' + CH.map(function(c){ var x = o[c[0]];
+      return '<td class="od-grp"><b>' + n0(x.H) + '</b></td>' + cell(x.HW, x.H) + cell(x.HM, x.H) + cell(x.HU, x.H) + '<td class="od-grp"><b>' + n0(x.W) + '</b></td>' + cell(x.WM, x.W) + '<td class="od-grp">' + n0(x.M) + '</td>'; }).join('') + '</tr>'; };
+  tb.innerHTML = months.length ? head + months.map(function(m){ return row(plMonthLabel(m), cohorts[m], m === selM ? 'od-sel' : ''); }).join('')
+    + row('Total', tot, 'od-tot') + '</tbody>' : '<tbody><tr><td class="tk-empty">No customers.</td></tr></tbody>';
+  var tr = tb.querySelector('tr.od-tot'); if(tr) tr.style.cssText = 'background:var(--bg3);font-weight:700';
+  var kpi = function(v, l, c){ return '<div class="tk-kpi"><div class="tk-kpi-v" style="color:' + (c||'var(--text)') + '">' + v + '</div><div class="tk-kpi-l">' + l + '</div></div>'; };
+  var kp = document.getElementById('od-cv-kpis');
+  if(kp) kp.innerHTML = CH.map(function(c){ var x = tot[c[0]], col = c[0] === 'mumz' ? '#ff2d95' : 'var(--od-new)';
+      return kpi(pc(x.HW, x.H), c[1] + ' · hourly → weekly<br>' + n0(x.HW) + ' of ' + n0(x.H), col) + kpi(pc(x.HM, x.H), c[1] + ' · hourly → monthly<br>' + n0(x.HM) + ' of ' + n0(x.H), col)
+        + kpi(pc(x.WM, x.W), c[1] + ' · weekly → monthly<br>' + n0(x.WM) + ' of ' + n0(x.W), col); }).join('');
+  _od.cv = cohorts;
 }
 // ── Charts: follow the month picked in the dropdown ──────────────
 var _odCh = {};
@@ -24076,7 +24124,7 @@ if(window.MutationObserver) new MutationObserver(function(){ var p = document.ge
 function odPick(m){ _od.sel = m; var s = document.getElementById('od-month'); if(s) s.value = m; odRender(); var t = document.getElementById('od-pkg-tbl'); if(t) t.closest('.tk-card').scrollIntoView({behavior:'smooth', block:'start'}); }
 function odExport(){
   var lines = [];
-  ['od-month-tbl','od-pkg-tbl'].forEach(function(id, i){
+  ['od-cv-tbl','od-month-tbl','od-pkg-tbl'].forEach(function(id, i){
     var t = document.getElementById(id); if(!t) return;
     if(i) lines.push('');
     [].forEach.call(t.querySelectorAll('tr'), function(tr){ lines.push([].map.call(tr.children, function(td){ var v = td.innerText.replace(/,/g,'').trim(); return /"|,/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }).join(',')); });
