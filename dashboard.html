@@ -11230,7 +11230,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   <select id="vs-f-city" class="tk-inp" onchange="vsRender()"><option value="">All cities</option><option value="DXB">DXB</option><option value="AUH">AUH</option><option value="SHJ">SHJ</option><option value="__none">No city</option></select>
   <select id="vs-f-exp" class="tk-inp" onchange="vsRender()"><option value="">Any expiry</option><option value="expired">Already expired</option><option value="30">Expiring in 30 days</option><option value="none">No expiry date</option></select>
   <button class="tk-btn pri" onclick="vsAdd()">+ Add caregiver</button>
-  <button class="tk-btn" onclick="vsImport()" title="Read the Google Sheet (Active Caregivers: Babysitting) and add caregivers and details that are not here yet">↻ Import from Google Sheet</button>
+  <button class="tk-btn" onclick="vsPasteOpen()" title="Paste the Staff details and Visa Status tabs from the Google Sheet; adds caregivers and details that are not here yet">📋 Import from Google Sheet</button>
   <button class="tk-btn" onclick="vsDownload()">⬇ Excel</button>
   <span id="vs-save" style="font-size:11px;color:var(--text3)"></span>
  </div>
@@ -11239,8 +11239,19 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   <div id="vs-warn"></div>
   <div class="tk-card"><div class="tk-card-h"><span id="vs-title">Caregivers</span><span style="font-size:10px;font-weight:400;color:var(--text3)">Click any cell to edit · changes save automatically</span></div>
    <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl vs-tbl" id="vs-tbl"></table></div></div>
-  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Filled from the Google Sheet "Active Caregivers: Babysitting" (tabs Staff details and Visa Status: Shifa caregivers who are Active, plus caregivers joining) with <b>Import from Google Sheet</b>; the first import asks for the sheet link. <a href="#" onclick="vsImport(true);return false" style="color:var(--accent)">Change sheet link</a>.
-   Edits here are saved in the dashboard database and are seen by everyone who opens this page; they are not written back to the Google Sheet. "Import from Google Sheet" adds caregivers that are new in the sheet and fills empty fields only, so nothing typed here is overwritten (the sheet must be shared as "Anyone with the link can view").</div>
+  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Filled from the Google Sheet "Active Caregivers: Babysitting" (tabs Staff details and Visa Status: Shifa caregivers who are Active, plus caregivers joining) with <b>Import from Google Sheet</b>: copy a tab in the sheet (click the corner square or press Ctrl+A, then Ctrl+C) and paste it in the box.
+   Edits here are saved in the dashboard database and are seen by everyone who opens this page; they are not written back to the Google Sheet. Import adds caregivers that are new in the sheet and fills empty fields only, so nothing typed here is overwritten.</div>
+ </div>
+</div>
+<div class="tk-modal" id="vs-paste" onclick="if(event.target===this)vsPasteClose()">
+ <div class="tk-modal-box" style="max-width:640px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-size:15px;font-weight:700">📋 Import from Google Sheet</div><button class="tk-x" style="font-size:20px" onclick="vsPasteClose()">✕</button></div>
+  <div style="font-size:11px;color:var(--text2);line-height:1.6;margin-bottom:10px">Open the sheet "Active Caregivers: Babysitting". On each tab, select everything (Ctrl+A or click the square above row 1), copy (Ctrl+C) and paste below (Ctrl+V). Include the header row. You can paste one tab or both. Only Shifa caregivers who are Active are taken from Staff details.</div>
+  <div style="font-size:12px;font-weight:600;margin:6px 0 4px">Staff details tab</div>
+  <textarea id="vs-p-staff" class="tk-inp" rows="5" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:11px" placeholder="Paste the Staff details tab here"></textarea>
+  <div style="font-size:12px;font-weight:600;margin:10px 0 4px">Visa Status tab</div>
+  <textarea id="vs-p-visa" class="tk-inp" rows="5" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:11px" placeholder="Paste the Visa Status tab here"></textarea>
+  <div style="display:flex;gap:8px;margin-top:14px"><button class="tk-btn" style="flex:1" onclick="vsPasteClose()">Cancel</button><button class="tk-btn pri" style="flex:2" onclick="vsPasteRun()">Import</button></div>
  </div>
 </div>
 <div class="page" id="page-unassigned">
@@ -26211,16 +26222,6 @@ function uaRender(){
 // First load with an empty collection writes the rows taken from the Google Sheet.
 // ═════════════════════════════════════════════════════════════════
 var VS_SEED = [];   // no caregiver data in the page source: the list is filled from the Google Sheet (Import) and kept in the database
-// the sheet link is entered on the page and kept in the database, never in the page source
-function vsSheetId(){ try{ return localStorage.getItem('valeo_visa_sheet_id') || ''; }catch(e){ return ''; } }
-function vsSetSheet(id){ try{ localStorage.setItem('valeo_visa_sheet_id', id); }catch(e){} if(_db) _db.collection('valeo_visa_shifa_cfg').doc('config').set({sheetId:id}, {merge:true}).catch(function(){}); }
-function vsAskSheet(){
-  var v = prompt('Paste the Google Sheet link (Active Caregivers: Babysitting). It must be shared as "Anyone with the link can view".', vsSheetId() ? 'https://docs.google.com/spreadsheets/d/' + vsSheetId() + '/edit' : '');
-  if(v == null) return '';
-  var m = String(v).match(/\/d\/([A-Za-z0-9_-]{20,})/) || String(v).match(/^([A-Za-z0-9_-]{20,})$/);
-  if(!m){ alert('That does not look like a Google Sheet link.'); return ''; }
-  vsSetSheet(m[1]); return m[1];
-}
 var VS_COLS = [
   {k:'name', l:'Caregiver', w:190},
   {k:'city', l:'City', w:70, opts:['','DXB','AUH','SHJ','RAK','Alain']},
@@ -26254,7 +26255,6 @@ async function vsLoad(){
     if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
     var s = await _db.collection('valeo_visa_shifa').get(), list = [];
     s.forEach(function(d){ list.push(Object.assign({id:d.id}, d.data())); });
-    try{ var cf = await _db.collection('valeo_visa_shifa_cfg').doc('config').get(); if(cf.exists && cf.data().sheetId && !vsSheetId()) localStorage.setItem('valeo_visa_sheet_id', cf.data().sheetId); }catch(e){}
     var local = _vs.rows, pend = Object.keys(_vs.dirty);
     for(var i = 0; i < pend.length; i++){ var lr = local.find(function(x){ return x.id === pend[i]; }); if(!lr) continue;
       await _db.collection('valeo_visa_shifa').doc(lr.id).set(vsClean(lr));
@@ -26353,25 +26353,19 @@ function vsExpiry(s){
   return y + '-' + String(mo).padStart(2,'0') + '-' + String(+m[1]).padStart(2,'0');
 }
 // ── Google Sheet import: adds new caregivers, fills only empty fields ──
-function vsCSV(txt){
-  var out = [], row = [], f = '', q = false;
-  for(var i = 0; i < txt.length; i++){ var ch = txt[i];
-    if(q){ if(ch === '"'){ if(txt[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += ch; }
-    else if(ch === '"') q = true; else if(ch === ','){ row.push(f); f = ''; } else if(ch === '\n'){ row.push(f); out.push(row); row = []; f = ''; } else if(ch !== '\r') f += ch; }
-  if(f || row.length){ row.push(f); out.push(row); }
-  return out;
+function vsTSV(txt){ return String(txt||'').split(/\r?\n/).map(function(l){ return l.split('\t'); }).filter(function(r){ return r.some(function(x){ return String(x).trim(); }); }); }
+function vsPasteOpen(){ document.getElementById('vs-p-staff').value = ''; document.getElementById('vs-p-visa').value = ''; document.getElementById('vs-paste').classList.add('show'); }
+function vsPasteClose(){ document.getElementById('vs-paste').classList.remove('show'); }
+function vsPasteRun(){
+  var s = vsTSV(document.getElementById('vs-p-staff').value), v = vsTSV(document.getElementById('vs-p-visa').value);
+  if(!s.length && !v.length){ alert('Paste at least one tab first.'); return; }
+  if(s.length && !/caregiver/i.test((s[0]||[]).join(' '))){ alert('The Staff details paste should start with its header row (Caregiver, Homecare, Status, Current Status, City…).'); return; }
+  vsPasteClose(); vsImport(s, v);
 }
-async function vsFetchTab(tab){
-  var u = 'https://docs.google.com/spreadsheets/d/' + vsSheetId() + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(tab);
-  var r = await fetch(u); if(!r.ok) throw new Error('HTTP ' + r.status);
-  var t = await r.text(); if(/^\s*</.test(t)) throw new Error('the sheet is not shared for viewing');
-  return vsCSV(t);
-}
-async function vsImport(ask){
-  if(ask || !vsSheetId()){ if(!vsAskSheet()) return; }
-  vsStatus('Reading the Google Sheet…');
+async function vsImport(staff, visa){
+  vsStatus('Importing…');
   try{
-    var staff = await vsFetchTab('Staff details'), visa = await vsFetchTab('Visa Status'), added = 0, filled = 0, touched = {};
+    var added = 0, filled = 0, touched = {};
     var find = function(n){ var k = tkNorm(n); if(!k) return null;
       return _vs.rows.find(function(r){ return tkNorm(r.name) === k; }) || _vs.rows.find(function(r){ var a = tkNorm(r.name); return a.indexOf(k) === 0 || k.indexOf(a) === 0; }) || null; };
     var put = function(n, data){
@@ -26382,7 +26376,7 @@ async function vsImport(ask){
     };
     var h = (staff[0]||[]).map(function(x){ return String(x).trim().toLowerCase(); }), ix = function(re){ return h.findIndex(function(x){ return re.test(x); }); };
     var iN = ix(/^caregiver/), iH = ix(/^homecare/), iS = ix(/^current status/), iC = ix(/^city/), iV = ix(/^visa/), iJ = ix(/^joining/), iE = ix(/^eid/);
-    staff.slice(1).forEach(function(r){ if(!/shifa/i.test(r[iH]||'') || !/active/i.test(r[iS]||'')) return;
+    if(staff.length && iN >= 0) staff.slice(1).forEach(function(r){ if(!/shifa/i.test(r[iH]||'') || !/active/i.test(r[iS]||'')) return;
       put(r[iN], {city:String(r[iC]||'').trim().toUpperCase(), stage:'Active', visaType:String(r[iV]||'').trim(), eid:iE >= 0 && /yes/i.test(r[iE]||'') ? 'Yes' : ''}); });
     visa.slice(1).forEach(function(r){ var n = String(r[0]||'').trim(); if(!n || /newly joined/i.test(n)) return;
       if(/joining/i.test(r[1]||'')) { put(n, {stage:'Joining', shifa:'Pending', notes:String(r[1]).trim()}); return; }
@@ -26391,7 +26385,7 @@ async function vsImport(ask){
     var ids = Object.keys(touched);
     for(var i = 0; i < ids.length; i++) await vsSaveRow(touched[ids[i]]);
     vsRender(); vsStatus('✓ Imported: ' + added + ' new caregiver' + (added === 1 ? '' : 's') + ', ' + filled + ' empty field' + (filled === 1 ? '' : 's') + ' filled');
-  }catch(e){ console.warn('[visa] import', e); vsStatus('⚠ Could not read the Google Sheet (' + (e && e.message || e) + '). Share it as "Anyone with the link can view" and try again.'); }
+  }catch(e){ console.warn('[visa] import', e); vsStatus('⚠ Import failed: ' + (e && e.message || e)); }
 }
 function vsDownload(){
   var list = vsFiltered(), head = VS_COLS.map(function(c){ return c.l; }), rows = list.map(function(r){ return VS_COLS.map(function(c){ return r[c.k]||''; }); });
