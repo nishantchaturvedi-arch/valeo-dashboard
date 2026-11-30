@@ -10304,6 +10304,8 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <span id="roster-util" class="roster-util-total"></span>
  <select class="roster-hc-filter" id="roster-hc-filter" onchange="renderRoster()"><option value="">All Homecare</option><option value="Bayti Dubai and Abudhabi Caregiver">Bayti Dubai and Abudhabi Caregiver</option><option value="Caresynq">Caresynq</option><option value="Magical Hands">Magical Hands</option><option value="Mahara HC AD">Mahara HC AD</option><option value="Nasmat Babysitter HC">Nasmat Babysitter HC</option><option value="Shifa">Shifa</option><option value="Unicare">Unicare</option><option value="ZAKHA HOME HEALTHCARE CENTER L.L.C">ZAKHA HOME HEALTHCARE&nbsp;CENTER&nbsp;L.L.C</option></select>
  <select class="roster-hc-filter" id="roster-city-filter" onchange="renderRoster()"><option value="">All Locations</option><option value="DXB">🏙 DXB — Dubai</option><option value="AUH">🕌 AUH — Abu Dhabi</option><option value="SHJ">🏗 SHJ — Sharjah</option><option value="RAK">⛰ RAK — Ras Al Khaimah</option><option value="Alain">🌵 Alain — Al Ain</option><option value="Other">📍 Other</option><option value="__unset">— No location set</option></select>
+ <select class="roster-hc-filter" id="roster-ex-filter" onchange="renderRoster()" title="Exclusive = exclusive on at least one day of the dates on screen"><option value="">All caregivers</option><option value="ex">⭐ Exclusive</option><option value="non">Non-exclusive</option></select>
+ <span id="roster-ex-label" style="display:none;font-size:12px;font-weight:700;color:var(--accent)"></span>
  <select class="roster-hc-filter" id="roster-mz-filter" onchange="renderRoster()" title="Mumzworld tag covers both Mumzworld and B2B orders"><option value="">All Orders</option><option value="mumz">🛍️ Mumzworld (incl. B2B)</option><option value="non">Non-Mumzworld</option></select>
  <button class="roster-hc-filter" onclick="openLeaveReport()" style="cursor:pointer;font-weight:600" title="Leave counter per caregiver — download as Excel, one sheet per homecare">📊 Leave Report</button>
  <button class="roster-hc-filter add-cg-btn" onclick="openAddCGModal()" style="cursor:pointer" title="Add a caregiver who is not in the order data yet">➕ Add caregiver</button>
@@ -20039,13 +20041,16 @@ function renderRoster(){
   var filterHC=document.getElementById('roster-hc-filter').value;
   var filterCity=(document.getElementById('roster-city-filter')||{}).value||'';
   var filterMz=(document.getElementById('roster-mz-filter')||{}).value||'';
+  var filterEx=(document.getElementById('roster-ex-filter')||{}).value||'';
+  function _exKeep(n,hc){ if(!filterEx) return true; var on=isExclusiveInRange(n,hc||'',rFrom,rTo); return filterEx==='ex'?on:!on; }
   // Client accounts (e.g. Mumzworld) see only caregivers with a Mumzworld-tagged
   // order, grouped under a single pseudo-homecare label — never the real HC name.
   var isClientView = !!(_session && _session.role==='client');
   var mumzCGSet = {};
   if(isClientView){
     Object.keys(_mumzDays||{}).forEach(function(k){ mumzCGSet[k.split('|')[0]] = true; });
-    filterHC=''; filterCity=''; filterMz='';
+    filterHC=''; filterCity=''; filterMz=''; filterEx='';
+    var _exSel=document.getElementById('roster-ex-filter'); if(_exSel) _exSel.style.display='none';
     var _mzSel=document.getElementById('roster-mz-filter'); if(_mzSel) _mzSel.style.display='none';
   }
   // Caregivers with a Mumzworld / B2B order in the month on screen
@@ -20082,6 +20087,7 @@ function renderRoster(){
     if(isClientView && !mumzCGSet[r.caregiver]) return;
     if(!_mzKeep(r.caregiver)) return;
     if(filterHC&&r.homecare!==filterHC) return;
+    if(!_exKeep(r.caregiver,r.homecare)) return;
     if(filterCity){var cgCity=(cgCityMap[r.caregiver]||{}).city||'';
       if(filterCity==='__unset'){if(cgCity)return;}else if(cgCity!==filterCity)return;}
     if(!cgMap[r.caregiver]) cgMap[r.caregiver]={name:r.caregiver,homecare:r.homecare||''};
@@ -20091,6 +20097,7 @@ function renderRoster(){
     if(isClientView && !mumzCGSet[v.name]) return;
     if(!_mzKeep(v.name)) return;
     if(filterHC&&v.homecare!==filterHC) return;
+    if(!_exKeep(v.name,v.homecare)) return;
     if(filterCity){var mCity=(cgCityMap[v.name]||{}).city||'';
       if(filterCity==='__unset'){if(mCity)return;}else if(mCity!==filterCity)return;}
     if(!cgMap[v.name]) cgMap[v.name]={name:v.name,homecare:v.homecare||''};
@@ -20275,6 +20282,16 @@ function renderRoster(){
   wrap.innerHTML=html;
   var _ut=document.getElementById('roster-util');
   if(_ut) _ut.innerHTML=isClientView?'':'Exclusive utilisation '+rosterUtilCell({hrs:_totW,cap:_totA});
+  // "Exclusive of Dubai" style heading when the exclusive filter is on
+  var _exl=document.getElementById('roster-ex-label');
+  if(_exl){
+    if(filterEx){
+      var _nShown=Object.values(hcGroups).reduce(function(s,a){ return s+a.length; },0);
+      var _place=filterCity==='__unset'?'no location set':filterCity?(String(CITY_LABELS[filterCity]||filterCity).split('— ').pop()):'';
+      _exl.textContent=(filterEx==='ex'?'⭐ Exclusive':'Non-exclusive')+' caregivers'+(_place?' of '+_place:'')+(filterHC?' · '+filterHC:'')+' — '+_nShown+(_ex.loaded?'':' (exclusive list still loading)');
+      _exl.style.display='';
+    } else _exl.style.display='none';
+  }
 }
 
 // ── Drag Override ────────────────────────────────────────────────
