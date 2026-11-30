@@ -11230,7 +11230,9 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   <select id="vs-f-city" class="tk-inp" onchange="vsRender()"><option value="">All cities</option><option value="DXB">DXB</option><option value="AUH">AUH</option><option value="SHJ">SHJ</option><option value="__none">No city</option></select>
   <select id="vs-f-exp" class="tk-inp" onchange="vsRender()"><option value="">Any expiry</option><option value="expired">Already expired</option><option value="30">Expiring in 30 days</option><option value="none">No expiry date</option></select>
   <button class="tk-btn pri" onclick="vsAdd()">+ Add caregiver</button>
-  <button class="tk-btn" onclick="vsPasteOpen()" title="Paste the Staff details and Visa Status tabs from the Google Sheet; adds caregivers and details that are not here yet">📋 Import from Google Sheet</button>
+  <button class="tk-btn" id="vs-conn-btn" onclick="vsConnOpen()" title="Connect the Google Sheet through its Apps Script web app">🔗 Connect sheet</button>
+  <button class="tk-btn" id="vs-sync-btn" onclick="vsSync()" style="display:none" title="Add caregivers that are new on the Staff details / Visa Status tabs (fills empty fields only)">↻ Sync from sheet tabs</button>
+  <button class="tk-btn" id="vs-paste-btn" onclick="vsPasteOpen()" title="Paste the Staff details and Visa Status tabs from the Google Sheet; adds caregivers and details that are not here yet">📋 Paste from sheet</button>
   <button class="tk-btn" onclick="vsDownload()">⬇ Excel</button>
   <span id="vs-save" style="font-size:11px;color:var(--text3)"></span>
  </div>
@@ -11239,8 +11241,20 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   <div id="vs-warn"></div>
   <div class="tk-card"><div class="tk-card-h"><span id="vs-title">Caregivers</span><span style="font-size:10px;font-weight:400;color:var(--text3)">Click any cell to edit · changes save automatically</span></div>
    <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl vs-tbl" id="vs-tbl"></table></div></div>
-  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Filled from the Google Sheet "Active Caregivers: Babysitting" (tabs Staff details and Visa Status: Shifa caregivers who are Active, plus caregivers joining) with <b>Import from Google Sheet</b>: copy a tab in the sheet (click the corner square or press Ctrl+A, then Ctrl+C) and paste it in the box.
+  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px" id="vs-foot">Filled from the Google Sheet "Active Caregivers: Babysitting" (tabs Staff details and Visa Status: Shifa caregivers who are Active, plus caregivers joining) with <b>Import from Google Sheet</b>: copy a tab in the sheet (click the corner square or press Ctrl+A, then Ctrl+C) and paste it in the box.
    Edits here are saved in the dashboard database and are seen by everyone who opens this page; they are not written back to the Google Sheet. Import adds caregivers that are new in the sheet and fills empty fields only, so nothing typed here is overwritten.</div>
+ </div>
+</div>
+<div class="tk-modal" id="vs-conn" onclick="if(event.target===this)vsConnClose()">
+ <div class="tk-modal-box" style="max-width:560px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-size:15px;font-weight:700">🔗 Connect the Google Sheet</div><button class="tk-x" style="font-size:20px" onclick="vsConnClose()">✕</button></div>
+  <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-bottom:10px">In the sheet "Active Caregivers: Babysitting": <b>Extensions → Apps Script</b>, paste the script from the dashboard repository (<code>apps-script/shifa-visa-tracker.gs</code>), Save, run <b>setup</b> once and copy the key from the Execution log. Then <b>Deploy → New deployment → Web app</b> (Execute as: Me, Who has access: Anyone) and copy the URL. Everyone using this page then reads and writes the sheet tab <b>Shifa Visa Tracker</b>.</div>
+  <div style="font-size:12px;font-weight:600;margin:6px 0 4px">Web app URL</div>
+  <input id="vs-c-url" class="tk-inp" style="width:100%;box-sizing:border-box" placeholder="https://script.google.com/macros/s/…/exec">
+  <div style="font-size:12px;font-weight:600;margin:10px 0 4px">Key</div>
+  <input id="vs-c-key" class="tk-inp" style="width:100%;box-sizing:border-box" placeholder="key printed by setup">
+  <div id="vs-c-msg" style="font-size:11px;margin-top:8px;color:var(--text3)"></div>
+  <div style="display:flex;gap:8px;margin-top:14px"><button class="tk-btn" id="vs-c-off" style="flex:1" onclick="vsConnOff()">Disconnect</button><button class="tk-btn" style="flex:1" onclick="vsConnClose()">Cancel</button><button class="tk-btn pri" style="flex:2" onclick="vsConnSave()">Test and connect</button></div>
  </div>
 </div>
 <div class="tk-modal" id="vs-paste" onclick="if(event.target===this)vsPasteClose()">
@@ -26250,7 +26264,66 @@ function vsInit(){
   }
   vsRender();
 }
+// ── Google Sheet connection (Apps Script web app in the sheet; URL + key kept in the database, not in this file) ──
+function vsCfg(){ try{ return JSON.parse(localStorage.getItem('valeo_visa_conn')||'null') || {}; }catch(e){ return {}; } }
+function vsSetCfg(c){ try{ localStorage.setItem('valeo_visa_conn', JSON.stringify(c||{})); }catch(e){} }
+function vsOn(){ var c = vsCfg(); return !!(c.url && c.key); }
+async function vsApi(action, extra, cfg){
+  var c = cfg || vsCfg(), body = Object.assign({key:c.key, action:action, user:(_session && _session.username) || ''}, extra||{}), res;
+  if(action === 'list') res = await fetch(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + 'action=list&key=' + encodeURIComponent(c.key));
+  else res = await fetch(c.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)});
+  var j; try{ j = await res.json(); }catch(e){ throw new Error('the web app did not answer (check the URL and that access is "Anyone")'); }
+  if(!j.ok) throw new Error(j.error || 'sheet error');
+  return j;
+}
+async function vsCfgShared(){
+  try{ if(!_db) await initFirebase(); if(!_db) return;
+    var d = await _db.collection('valeo_visa_shifa_cfg').doc('config').get();
+    if(d.exists){ var v = d.data()||{}; var c = vsCfg(); if(v.url && v.key && (v.url !== c.url || v.key !== c.key)) vsSetCfg({url:v.url, key:v.key}); if(v.off && vsOn()) vsSetCfg({}); }
+  }catch(e){ console.warn('[visa] cfg', e); }
+}
+function vsConnOpen(){ var c = vsCfg(); document.getElementById('vs-c-url').value = c.url||''; document.getElementById('vs-c-key').value = c.key||''; document.getElementById('vs-c-msg').textContent = vsOn() ? 'Connected.' : ''; document.getElementById('vs-c-off').style.display = vsOn() ? '' : 'none'; document.getElementById('vs-conn').classList.add('show'); }
+function vsConnClose(){ document.getElementById('vs-conn').classList.remove('show'); }
+async function vsConnSave(){
+  var c = {url:document.getElementById('vs-c-url').value.trim(), key:document.getElementById('vs-c-key').value.trim()}, m = document.getElementById('vs-c-msg');
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(c.url)){ m.textContent = '⚠ The URL should look like https://script.google.com/macros/s/…/exec'; return; }
+  if(!c.key){ m.textContent = '⚠ Enter the key from the Execution log.'; return; }
+  m.textContent = 'Testing…';
+  try{
+    var j = await vsApi('list', null, c);
+    vsSetCfg(c);
+    try{ if(_db) await _db.collection('valeo_visa_shifa_cfg').doc('config').set({url:c.url, key:c.key, off:false, by:(_session && _session.username)||'', at:new Date().toISOString()}); }catch(e){}
+    m.textContent = '✓ Connected: ' + j.rows.length + ' caregivers on the Shifa Visa Tracker tab.';
+    _vs.loaded = false; await vsLoad(); setTimeout(vsConnClose, 700);
+  }catch(e){ m.textContent = '⚠ ' + (e && e.message || e); }
+}
+async function vsConnOff(){
+  if(!confirm('Disconnect the Google Sheet for everyone? The page goes back to the dashboard copy of the list.')) return;
+  vsSetCfg({}); try{ if(_db) await _db.collection('valeo_visa_shifa_cfg').doc('config').set({off:true, url:'', key:''}); }catch(e){}
+  vsConnClose(); _vs.loaded = false; vsLoad();
+}
+async function vsSync(){
+  vsStatus('Reading Staff details and Visa Status…');
+  try{ var j = await vsApi('sync'); _vs.rows = j.rows; vsCache(); vsRender(); vsStatus('✓ Synced: ' + j.added + ' new caregiver' + (j.added === 1 ? '' : 's') + ', ' + j.filled + ' empty field' + (j.filled === 1 ? '' : 's') + ' filled'); }
+  catch(e){ vsStatus('⚠ Sync failed: ' + (e && e.message || e)); }
+}
+function vsMode(){
+  var on = vsOn(), b = document.getElementById('vs-conn-btn');
+  if(b) b.textContent = on ? '🟢 Sheet connected' : '🔗 Connect sheet';
+  ['vs-sync-btn'].forEach(function(i){ var e = document.getElementById(i); if(e) e.style.display = on ? '' : 'none'; });
+  ['vs-paste-btn'].forEach(function(i){ var e = document.getElementById(i); if(e) e.style.display = on ? 'none' : ''; });
+  var f = document.getElementById('vs-foot');
+  if(f) f.innerHTML = on ? 'Connected to the Google Sheet "Active Caregivers: Babysitting", tab <b>Shifa Visa Tracker</b>. Edits here are written to that tab straight away, and edits made in the tab show here when the page is opened or refreshed. <b>Sync from sheet tabs</b> adds caregivers that are new on Staff details (Shifa, Active) or Visa Status, filling empty fields only.'
+    : 'Not connected to the Google Sheet yet: click <b>Connect sheet</b>. Until then the list is kept in the dashboard database, and <b>Paste from sheet</b> copies the Staff details and Visa Status tabs in (fills empty fields only).';
+}
 async function vsLoad(){
+  await vsCfgShared(); vsMode();
+  if(vsOn()){
+    try{ vsStatus('Loading from the Google Sheet…'); var j = await vsApi('list'); _vs.rows = j.rows; _vs.loaded = true; _vs.err = ''; _vs.mode = 'sheet'; vsCache(); vsStatus(''); }
+    catch(e){ console.warn('[visa] sheet', e); _vs.err = 'Google Sheet: ' + (e && e.message || e); _vs.mode = ''; }
+    vsRender(); return;
+  }
+  _vs.mode = 'db';
   try{
     if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
     var s = await _db.collection('valeo_visa_shifa').get(), list = [];
@@ -26264,10 +26337,15 @@ async function vsLoad(){
   }catch(e){ console.warn('[visa] load', e); _vs.err = e && e.message || 'could not reach the database'; }
   vsRender();
 }
-function vsClean(r){ var o = {}; VS_COLS.forEach(function(c){ o[c.k] = String(r[c.k]==null?'':r[c.k]).trim(); }); o.updatedAt = new Date().toISOString(); o.updatedBy = (_session && _session.username) || ''; return o; }
+function vsClean(r){ var o = {id:r.id}; VS_COLS.forEach(function(c){ o[c.k] = String(r[c.k]==null?'':r[c.k]).trim(); }); o.updatedAt = new Date().toISOString(); o.updatedBy = (_session && _session.username) || ''; return o; }
 function vsStatus(t){ var e = document.getElementById('vs-save'); if(e) e.textContent = t; }
 async function vsSaveRow(r){
   vsCache();
+  if(_vs.mode === 'sheet'){
+    try{ vsStatus('Saving to the sheet…'); await vsApi('save', {row:vsClean(Object.assign({}, r, {id:r.id}))}); vsStatus('✓ Saved to the sheet ' + new Date().toLocaleTimeString()); }
+    catch(e){ console.warn('[visa] sheet save', e); vsStatus('⚠ Could not save to the sheet: ' + (e && e.message || e)); }
+    return;
+  }
   if(!_vs.loaded){ _vs.dirty[r.id] = 1; vsCacheDirty(); vsStatus('⚠ Not saved to the database yet (still loading) — kept on this device and saved once it loads'); return; }
   try{ vsStatus('Saving…'); await _db.collection('valeo_visa_shifa').doc(r.id).set(vsClean(r)); vsStatus('✓ Saved ' + new Date().toLocaleTimeString()); }
   catch(e){ console.warn('[visa] save', e); vsStatus('⚠ Could not save: ' + (e && e.message || e)); }
@@ -26293,6 +26371,7 @@ async function vsDel(id){
   var r = _vs.rows.find(function(x){ return x.id === id; }); if(!r) return;
   if(!confirm('Remove ' + r.name + ' from this list?\n(To keep the history, set Stage to Exited instead.)')) return;
   _vs.rows = _vs.rows.filter(function(x){ return x.id !== id; }); vsCache(); vsRender();
+  if(_vs.mode === 'sheet'){ try{ await vsApi('delete', {id:id}); vsStatus('✓ Removed from the sheet'); }catch(e){ vsStatus('⚠ Could not remove: ' + (e && e.message || e)); } return; }
   if(_vs.loaded){ try{ await _db.collection('valeo_visa_shifa').doc(id).delete(); vsStatus('✓ Removed'); }catch(e){ vsStatus('⚠ Could not remove: ' + (e && e.message || e)); } }
 }
 function vsDays(ds){ if(!ds) return null; return Math.round((new Date(ds + 'T12:00:00') - new Date(avToday() + 'T12:00:00')) / 864e5); }
@@ -26316,6 +26395,7 @@ function vsRender(keepFocus){
   if(keepFocus && tb.contains(document.activeElement)) { vsKpis(); return; }
   var w = document.getElementById('vs-warn');
   if(w) w.innerHTML = _vs.err ? '<div style="margin:0 0 14px;padding:10px 14px;border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.1);border-radius:8px;font-size:12px">⚠ Could not load the saved list (' + tkEsc(_vs.err) + '). Showing the copy on this device; edits are kept here and are not shared until it loads. <button class="tk-btn" onclick="vsLoad()">↻ Retry</button></div>' : '';
+  vsMode();
   var list = vsFiltered();
   document.getElementById('vs-title').textContent = 'Caregivers · ' + list.length;
   var head = '<thead><tr>' + VS_COLS.map(function(c){ return '<th style="min-width:' + c.w + 'px;text-align:left">' + c.l + '</th>'; }).join('') + '<th></th></tr></thead>';
@@ -26331,7 +26411,7 @@ function vsRender(keepFocus){
       if(c.k === 'expiry' && d !== null) cell += '<div style="font-size:10px;color:var(--text3)">' + (d < 0 ? 'expired ' + (-d) + ' d ago' : d === 0 ? 'expires today' : 'in ' + d + ' d') + '</div>';
       return '<td>' + cell + '</td>'; }).join('') + '<td><button class="tk-x" title="Remove" onclick="vsDel(\'' + r.id + '\')">✕</button></td></tr>';
   }).join('');
-  tb.innerHTML = head + '<tbody>' + (body || '<tr><td class="tk-empty" colspan="' + (VS_COLS.length + 1) + '">' + (_vs.rows.length ? 'No caregivers match.' : 'No caregivers yet. Click <b>Import from Google Sheet</b> to load them, or <b>+ Add caregiver</b>.') + '</td></tr>') + '</tbody>';
+  tb.innerHTML = head + '<tbody>' + (body || '<tr><td class="tk-empty" colspan="' + (VS_COLS.length + 1) + '">' + (_vs.rows.length ? 'No caregivers match.' : (vsOn() ? 'No caregivers on the Shifa Visa Tracker tab yet. Click <b>Sync from sheet tabs</b>.' : 'No caregivers yet. Click <b>Connect sheet</b> to link the Google Sheet, or <b>Paste from sheet</b>.')) + '</td></tr>') + '</tbody>';
   vsKpis();
 }
 function vsKpis(){
