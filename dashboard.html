@@ -671,6 +671,10 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-
 .od-tbl tr.od-sel td{background:rgba(47,129,247,.12)}
 .od-tbl tbody tr.od-click{cursor:pointer}
 .od-tbl .od-grp{border-left:1px solid var(--border)}
+.vs-tbl td{padding:3px 4px;vertical-align:top}
+.vs-in{width:100%;box-sizing:border-box;background:transparent;border:1px solid transparent;border-radius:5px;color:inherit;font:inherit;font-size:12px;padding:4px 5px;resize:vertical;min-height:26px}
+.vs-in:hover{border-color:var(--border)}.vs-in:focus{border-color:var(--accent);background:var(--bg3);outline:none}
+select.vs-in{cursor:pointer}
 .od-tbl thead tr.od-h1 th{text-align:center;background:var(--bg2);color:var(--text3)}
 .cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .cp-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:border-color .15s}
@@ -1098,6 +1102,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <button class="main-tab" onclick="switchTab(&#39;penalty&#39;)">⚠️ Penalty Tracker</button>
  <button class="main-tab" onclick="switchTab(&#39;expecting&#39;)">🤰 Expecting Mothers</button>
  <button class="main-tab" onclick="switchTab(&#39;exclusive&#39;)">👑 Exclusive CGs</button>
+ <button class="main-tab vs-tab" onclick="switchTab(&#39;visa&#39;)">🛂 Shifa Visa Status</button>
  <button class="main-tab" onclick="switchTab(&#39;customers&#39;)">👥 Customer Insights</button>
  <button class="main-tab" onclick="switchTab(&#39;openorders&#39;)">⏰ Open Orders</button>
  <button class="main-tab" onclick="switchTab(&#39;unassigned&#39;)">🚨 Unassigned Orders</button>
@@ -11216,6 +11221,28 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   </div>
  </div>
 </div>
+<div class="page" id="page-visa">
+ <div class="tk-bar">
+  <div style="font-size:15px;font-weight:700">🛂 Shifa Visa Status</div>
+  <input id="vs-q" class="tk-inp" type="text" placeholder="Search caregiver, update, POC…" oninput="vsRender()" style="width:210px">
+  <select id="vs-f-stage" class="tk-inp" onchange="vsRender()"><option value="">Active + joining</option><option value="Active">Active</option><option value="Joining">Joining</option><option value="Exited">Exited</option><option value="all">Everyone</option></select>
+  <select id="vs-f-shifa" class="tk-inp" onchange="vsRender()"><option value="">Any Shifa visa status</option></select>
+  <select id="vs-f-city" class="tk-inp" onchange="vsRender()"><option value="">All cities</option><option value="DXB">DXB</option><option value="AUH">AUH</option><option value="SHJ">SHJ</option><option value="__none">No city</option></select>
+  <select id="vs-f-exp" class="tk-inp" onchange="vsRender()"><option value="">Any expiry</option><option value="expired">Already expired</option><option value="30">Expiring in 30 days</option><option value="none">No expiry date</option></select>
+  <button class="tk-btn pri" onclick="vsAdd()">+ Add caregiver</button>
+  <button class="tk-btn" onclick="vsImport()" title="Read the Google Sheet (Active Caregivers: Babysitting) and add caregivers and details that are not here yet">↻ Import from Google Sheet</button>
+  <button class="tk-btn" onclick="vsDownload()">⬇ Excel</button>
+  <span id="vs-save" style="font-size:11px;color:var(--text3)"></span>
+ </div>
+ <div class="tk-kpis" id="vs-kpis"></div>
+ <div class="tk-page">
+  <div id="vs-warn"></div>
+  <div class="tk-card"><div class="tk-card-h"><span id="vs-title">Caregivers</span><span style="font-size:10px;font-weight:400;color:var(--text3)">Click any cell to edit · changes save automatically</span></div>
+   <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl vs-tbl" id="vs-tbl"></table></div></div>
+  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Filled from the Google Sheet "Active Caregivers: Babysitting" (tabs Staff details and Visa Status: Shifa caregivers who are Active, plus caregivers joining) with <b>Import from Google Sheet</b>; the first import asks for the sheet link. <a href="#" onclick="vsImport(true);return false" style="color:var(--accent)">Change sheet link</a>.
+   Edits here are saved in the dashboard database and are seen by everyone who opens this page; they are not written back to the Google Sheet. "Import from Google Sheet" adds caregivers that are new in the sheet and fills empty fields only, so nothing typed here is overwritten (the sheet must be shared as "Anyone with the link can view").</div>
+ </div>
+</div>
 <div class="page" id="page-unassigned">
  <div class="tk-bar">
   <div style="font-size:15px;font-weight:700">🚨 Unassigned Orders</div>
@@ -13438,7 +13465,7 @@ function switchTab(tab){
   if(tab==='calendar') tab='roster';   // Calendar tab removed
   // HC partner accounts: Calendar + Roster only
   if(tab==='transport'&&!trCanSee()){alert('Access restricted');return;}
-  if(_session&&_session.role==='hc'&&tab!=='calendar'&&tab!=='roster'&&tab!=='complaints'&&tab!=='tickets'&&tab!=='leave'&&tab!=='avail'&&tab!=='ops'&&tab!=='openorders'&&tab!=='unassigned'&&!(tab==='transport'&&trIsShifa())){alert('Access restricted');return;}
+  if(_session&&_session.role==='hc'&&tab!=='calendar'&&tab!=='roster'&&tab!=='complaints'&&tab!=='tickets'&&tab!=='leave'&&tab!=='avail'&&tab!=='ops'&&tab!=='openorders'&&tab!=='unassigned'&&!(tab==='transport'&&trIsShifa())&&!(tab==='visa'&&trIsShifa())){alert('Access restricted');return;}
   // Client accounts (e.g. Mumzworld): their own order list + tickets only
   if(_session&&_session.role==='client'&&tab!=='mumz'&&tab!=='tickets'){alert('Access restricted');return;}
   if(tab==='openorders'&&_session&&_session.role==='client'){alert('Access restricted');return;}
@@ -13448,7 +13475,7 @@ function switchTab(tab){
   if(tab==='mumz'){setTimeout(switchToMumz,80);}
   var _tabLbl={calendar:'calendar',analytics:'utilisation analytics',ops:'operations',planner:'schedule builder',roster:'roster',
     daily:'daily orders',supply:'supply',customleads:'lead tracker',bsleads:'babysitting leads',
-    complaints:'complaint',exclusive:'exclusive cgs',customers:'customer insights',openorders:'open orders',unassigned:'unassigned orders',profiles:'caregiver profiles',odrev:'revenue by order date',invoicing:'invoicing',penalty:'penalty',expecting:'expecting',tickets:'hc tickets',leave:'leave applications',
+    complaints:'complaint',exclusive:'exclusive cgs',customers:'customer insights',openorders:'open orders',unassigned:'unassigned orders',visa:'shifa visa status',profiles:'caregiver profiles',odrev:'revenue by order date',invoicing:'invoicing',penalty:'penalty',expecting:'expecting',tickets:'hc tickets',leave:'leave applications',
     mumz:'mumzworld orders', avail:'availability search', transport:'transport charges', pl:'p&l'}[tab]||tab;
   document.querySelectorAll('.main-tab').forEach(b=>b.classList.toggle('active',b.textContent.toLowerCase().includes(_tabLbl)));
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -13472,6 +13499,7 @@ function switchTab(tab){
   if(tab==='customers'){cuRender();}
   if(tab==='openorders'){ooRender();}
   if(tab==='unassigned'){uaRender();}
+  if(tab==='visa'){vsInit();}
   if(tab==='profiles'){cpInit();}
   if(tab==='odrev'){odRender();}
   if(tab==='invoicing'){initInvoicing();}
@@ -20875,7 +20903,7 @@ function applySessionUI(){
   var _ocb=document.getElementById('oc-btn'); if(_ocb) _ocb.style.display=(_session.role==='master')?'':'none';
   if(_session.role==='hc'){
     var _shifa=trIsShifa();
-    document.querySelectorAll('.main-tab').forEach(function(t){var txt=t.textContent.trim();if(!txt.includes('Calendar')&&!txt.includes('Roster')&&!txt.includes('Complaint')&&!txt.includes('Tickets')&&!txt.includes('Leave Applications')&&!txt.includes('Operations')&&!txt.includes('Open Orders')&&!txt.includes('Unassigned Orders')&&!(_shifa&&txt.includes('Transport Charges')))t.style.display='none';});
+    document.querySelectorAll('.main-tab').forEach(function(t){var txt=t.textContent.trim();if(!txt.includes('Calendar')&&!txt.includes('Roster')&&!txt.includes('Complaint')&&!txt.includes('Tickets')&&!txt.includes('Leave Applications')&&!txt.includes('Operations')&&!txt.includes('Open Orders')&&!txt.includes('Unassigned Orders')&&!(_shifa&&txt.includes('Transport Charges'))&&!(_shifa&&txt.includes('Shifa Visa Status')))t.style.display='none';});
     // hide "Add Caregiver" but keep the Leave Report / Complaint exports available
     document.querySelectorAll('.add-cg-btn').forEach(function(ab){ if(!ab.classList.contains('lr-open-btn')) ab.style.display='none'; });
   }
@@ -26178,6 +26206,200 @@ function uaRender(){
           + (HCV ? '' : '<td>' + n0(o.price) + '</td><td style="text-align:left">' + (o.chan === 'mumz' ? '🛍️ Mumzworld' : o.chan === 'b2b' ? 'Other B2B' : 'Direct') + '</td>') + '</tr>';
       }).join('') : '<tr><td colspan="13" class="tk-empty">' + (HCV ? '✓ All your bookings in this period have a nurse.' : '✓ Every booking in this period has a homecare and a nurse.') + '</td></tr>') + '</tbody>';
 }
+// ═════════════════════════════════════════════════════════════════
+// SHIFA VISA STATUS — one document per caregiver in valeo_visa_shifa.
+// First load with an empty collection writes the rows taken from the Google Sheet.
+// ═════════════════════════════════════════════════════════════════
+var VS_SEED = [];   // no caregiver data in the page source: the list is filled from the Google Sheet (Import) and kept in the database
+// the sheet link is entered on the page and kept in the database, never in the page source
+function vsSheetId(){ try{ return localStorage.getItem('valeo_visa_sheet_id') || ''; }catch(e){ return ''; } }
+function vsSetSheet(id){ try{ localStorage.setItem('valeo_visa_sheet_id', id); }catch(e){} if(_db) _db.collection('valeo_visa_shifa_cfg').doc('config').set({sheetId:id}, {merge:true}).catch(function(){}); }
+function vsAskSheet(){
+  var v = prompt('Paste the Google Sheet link (Active Caregivers: Babysitting). It must be shared as "Anyone with the link can view".', vsSheetId() ? 'https://docs.google.com/spreadsheets/d/' + vsSheetId() + '/edit' : '');
+  if(v == null) return '';
+  var m = String(v).match(/\/d\/([A-Za-z0-9_-]{20,})/) || String(v).match(/^([A-Za-z0-9_-]{20,})$/);
+  if(!m){ alert('That does not look like a Google Sheet link.'); return ''; }
+  vsSetSheet(m[1]); return m[1];
+}
+var VS_COLS = [
+  {k:'name', l:'Caregiver', w:190},
+  {k:'city', l:'City', w:70, opts:['','DXB','AUH','SHJ','RAK','Alain']},
+  {k:'stage', l:'Stage', w:90, opts:['Active','Joining','Exited']},
+  {k:'visaType', l:'Current visa type', w:120, opts:['','Employment','Own Visa','Tourist','Shifa','Cancelled','Other']},
+  {k:'visaStatus', l:'Current visa status', w:200},
+  {k:'expiry', l:'Visa expiry', w:120, type:'date'},
+  {k:'shifa', l:'Shifa visa', w:110, opts:['','Pending','Applied','In process','Done','Not required']},
+  {k:'update', l:'Shifa team update', w:240},
+  {k:'poc', l:'Handled by', w:100},
+  {k:'joining', l:'Joining date', w:120, type:'date'},
+  {k:'eid', l:'EID / status change', w:140},
+  {k:'notes', l:'Notes', w:180}];
+var _vs = {rows:[], loaded:false, err:'', saving:0, init:false, dirty:{}};
+try{ _vs.dirty = JSON.parse(localStorage.getItem('valeo_visa_shifa_dirty')||'{}') || {}; }catch(e){}
+function vsCacheDirty(){ try{ localStorage.setItem('valeo_visa_shifa_dirty', JSON.stringify(_vs.dirty)); }catch(e){} }
+function vsCache(){ try{ localStorage.setItem('valeo_visa_shifa_v1', JSON.stringify(_vs.rows)); }catch(e){} }
+function vsInit(){
+  if(!_vs.init){
+    _vs.init = true;
+    try{ var c = JSON.parse(localStorage.getItem('valeo_visa_shifa_v1')||'null'); if(Array.isArray(c) && c.length) _vs.rows = c; }catch(e){}
+    if(!_vs.rows.length) _vs.rows = VS_SEED.map(function(r){ return Object.assign({}, r); });
+    var fs = document.getElementById('vs-f-shifa');
+    if(fs) fs.innerHTML = '<option value="">Any Shifa visa status</option>' + VS_COLS[6].opts.filter(Boolean).map(function(o){ return '<option>' + o + '</option>'; }).join('') + '<option value="__none">Not set</option>';
+    vsLoad();
+  }
+  vsRender();
+}
+async function vsLoad(){
+  try{
+    if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
+    var s = await _db.collection('valeo_visa_shifa').get(), list = [];
+    s.forEach(function(d){ list.push(Object.assign({id:d.id}, d.data())); });
+    try{ var cf = await _db.collection('valeo_visa_shifa_cfg').doc('config').get(); if(cf.exists && cf.data().sheetId && !vsSheetId()) localStorage.setItem('valeo_visa_sheet_id', cf.data().sheetId); }catch(e){}
+    var local = _vs.rows, pend = Object.keys(_vs.dirty);
+    for(var i = 0; i < pend.length; i++){ var lr = local.find(function(x){ return x.id === pend[i]; }); if(!lr) continue;
+      await _db.collection('valeo_visa_shifa').doc(lr.id).set(vsClean(lr));
+      var j = list.findIndex(function(x){ return x.id === lr.id; }); if(j >= 0) list[j] = lr; else list.push(lr); }
+    _vs.dirty = {}; vsCacheDirty();
+    _vs.rows = list; _vs.loaded = true; _vs.err = ''; vsCache();
+  }catch(e){ console.warn('[visa] load', e); _vs.err = e && e.message || 'could not reach the database'; }
+  vsRender();
+}
+function vsClean(r){ var o = {}; VS_COLS.forEach(function(c){ o[c.k] = String(r[c.k]==null?'':r[c.k]).trim(); }); o.updatedAt = new Date().toISOString(); o.updatedBy = (_session && _session.username) || ''; return o; }
+function vsStatus(t){ var e = document.getElementById('vs-save'); if(e) e.textContent = t; }
+async function vsSaveRow(r){
+  vsCache();
+  if(!_vs.loaded){ _vs.dirty[r.id] = 1; vsCacheDirty(); vsStatus('⚠ Not saved to the database yet (still loading) — kept on this device and saved once it loads'); return; }
+  try{ vsStatus('Saving…'); await _db.collection('valeo_visa_shifa').doc(r.id).set(vsClean(r)); vsStatus('✓ Saved ' + new Date().toLocaleTimeString()); }
+  catch(e){ console.warn('[visa] save', e); vsStatus('⚠ Could not save: ' + (e && e.message || e)); }
+}
+function vsEdit(id, k, v){
+  var r = _vs.rows.find(function(x){ return x.id === id; }); if(!r) return;
+  v = String(v||'').trim(); if((r[k]||'') === v) return;
+  if(k === 'name' && !v){ alert('The caregiver name cannot be empty.'); vsRender(); return; }
+  r[k] = v; vsSaveRow(r); vsRender(true);
+}
+function vsAdd(){
+  var n = prompt('New caregiver name:'); if(!n || !n.trim()) return;
+  var ex = _vs.rows.find(function(x){ return tkNorm(x.name) === tkNorm(n); });
+  if(ex && !confirm(n.trim() + ' is already on the list. Add another row anyway?')) return;
+  var r = {id:'c' + Date.now().toString(36), name:n.trim(), stage:'Joining', shifa:'Pending'};
+  VS_COLS.forEach(function(c){ if(r[c.k] == null) r[c.k] = ''; });
+  _vs.rows.push(r); vsSaveRow(r);
+  ['vs-q','vs-f-shifa','vs-f-city','vs-f-exp'].forEach(function(i){ var e = document.getElementById(i); if(e) e.value = ''; });
+  document.getElementById('vs-f-stage').value = ''; vsRender();
+  setTimeout(function(){ var c = document.querySelector('#vs-tbl tr[data-id="' + r.id + '"] [data-k="city"]'); if(c){ c.scrollIntoView({block:'center'}); c.focus(); } }, 50);
+}
+async function vsDel(id){
+  var r = _vs.rows.find(function(x){ return x.id === id; }); if(!r) return;
+  if(!confirm('Remove ' + r.name + ' from this list?\n(To keep the history, set Stage to Exited instead.)')) return;
+  _vs.rows = _vs.rows.filter(function(x){ return x.id !== id; }); vsCache(); vsRender();
+  if(_vs.loaded){ try{ await _db.collection('valeo_visa_shifa').doc(id).delete(); vsStatus('✓ Removed'); }catch(e){ vsStatus('⚠ Could not remove: ' + (e && e.message || e)); } }
+}
+function vsDays(ds){ if(!ds) return null; return Math.round((new Date(ds + 'T12:00:00') - new Date(avToday() + 'T12:00:00')) / 864e5); }
+function vsFiltered(){
+  var q = (document.getElementById('vs-q').value||'').toLowerCase().trim(), st = document.getElementById('vs-f-stage').value,
+      sh = document.getElementById('vs-f-shifa').value, ci = document.getElementById('vs-f-city').value, ex = document.getElementById('vs-f-exp').value;
+  return _vs.rows.filter(function(r){
+    if(st === '' ? r.stage === 'Exited' : st !== 'all' && r.stage !== st) return false;
+    if(sh && (sh === '__none' ? r.shifa : r.shifa !== sh)) return false;
+    if(ci && (ci === '__none' ? r.city : r.city !== ci)) return false;
+    var d = vsDays(r.expiry);
+    if(ex === 'expired' && !(d !== null && d < 0)) return false;
+    if(ex === '30' && !(d !== null && d >= 0 && d <= 30)) return false;
+    if(ex === 'none' && r.expiry) return false;
+    if(q && VS_COLS.map(function(c){ return r[c.k]||''; }).join(' ').toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).sort(function(a,b){ var o = {Joining:1, Active:0, Exited:2}; return (o[a.stage]||0) - (o[b.stage]||0) || String(a.name).localeCompare(String(b.name)); });
+}
+function vsRender(keepFocus){
+  var tb = document.getElementById('vs-tbl'); if(!tb) return;
+  if(keepFocus && tb.contains(document.activeElement)) { vsKpis(); return; }
+  var w = document.getElementById('vs-warn');
+  if(w) w.innerHTML = _vs.err ? '<div style="margin:0 0 14px;padding:10px 14px;border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.1);border-radius:8px;font-size:12px">⚠ Could not load the saved list (' + tkEsc(_vs.err) + '). Showing the copy on this device; edits are kept here and are not shared until it loads. <button class="tk-btn" onclick="vsLoad()">↻ Retry</button></div>' : '';
+  var list = vsFiltered();
+  document.getElementById('vs-title').textContent = 'Caregivers · ' + list.length;
+  var head = '<thead><tr>' + VS_COLS.map(function(c){ return '<th style="min-width:' + c.w + 'px;text-align:left">' + c.l + '</th>'; }).join('') + '<th></th></tr></thead>';
+  var body = list.map(function(r){
+    var d = vsDays(r.expiry), shc = {Done:'#22c55e', Applied:'#3b82f6', 'In process':'#3b82f6', Pending:'#f59e0b', 'Not required':'var(--text3)'}[r.shifa] || '';
+    return '<tr data-id="' + r.id + '"' + (r.stage === 'Exited' ? ' style="opacity:.55"' : '') + '>' + VS_COLS.map(function(c){
+      var v = r[c.k]||'', on = ' data-k="' + c.k + '" onchange="vsEdit(\'' + r.id + '\',\'' + c.k + '\',this.value)"', st = '';
+      if(c.k === 'shifa' && shc) st = ' style="color:' + shc + ';font-weight:700"';
+      if(c.k === 'expiry' && d !== null) st = ' style="color:' + (d < 0 ? 'var(--sick,#ef4444)' : d <= 30 ? '#f59e0b' : 'inherit') + ';font-weight:' + (d <= 30 ? 700 : 400) + '"';
+      var cell = c.opts ? '<select class="vs-in"' + on + st + '>' + (c.opts.indexOf(v) < 0 ? '<option>' + tkEsc(v) + '</option>' : '') + c.opts.map(function(o){ return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'
+        : c.type === 'date' ? '<input type="date" class="vs-in" value="' + tkEsc(v) + '"' + on + st + '>'
+        : '<textarea class="vs-in" rows="1"' + on + st + '>' + tkEsc(v) + '</textarea>';
+      if(c.k === 'expiry' && d !== null) cell += '<div style="font-size:10px;color:var(--text3)">' + (d < 0 ? 'expired ' + (-d) + ' d ago' : d === 0 ? 'expires today' : 'in ' + d + ' d') + '</div>';
+      return '<td>' + cell + '</td>'; }).join('') + '<td><button class="tk-x" title="Remove" onclick="vsDel(\'' + r.id + '\')">✕</button></td></tr>';
+  }).join('');
+  tb.innerHTML = head + '<tbody>' + (body || '<tr><td class="tk-empty" colspan="' + (VS_COLS.length + 1) + '">' + (_vs.rows.length ? 'No caregivers match.' : 'No caregivers yet. Click <b>Import from Google Sheet</b> to load them, or <b>+ Add caregiver</b>.') + '</td></tr>') + '</tbody>';
+  vsKpis();
+}
+function vsKpis(){
+  var act = _vs.rows.filter(function(r){ return r.stage !== 'Exited'; }), n = function(f){ return act.filter(f).length; };
+  var kpi = function(v,l,c){ return '<div class="tk-kpi"><div class="tk-kpi-v" style="color:' + (c||'var(--text)') + '">' + v + '</div><div class="tk-kpi-l">' + l + '</div></div>'; };
+  document.getElementById('vs-kpis').innerHTML = kpi(n(function(r){ return r.stage === 'Active'; }), 'Active caregivers')
+    + kpi(n(function(r){ return r.stage === 'Joining'; }), 'Joining')
+    + kpi(n(function(r){ return r.shifa === 'Pending'; }), 'Shifa visa pending', '#f59e0b')
+    + kpi(n(function(r){ return r.shifa === 'Applied' || r.shifa === 'In process'; }), 'Applied / in process', '#3b82f6')
+    + kpi(n(function(r){ return r.shifa === 'Done'; }), 'Shifa visa done', '#22c55e')
+    + kpi(n(function(r){ var d = vsDays(r.expiry); return d !== null && d < 0; }), 'Visa already expired', 'var(--sick,#ef4444)')
+    + kpi(n(function(r){ var d = vsDays(r.expiry); return d !== null && d >= 0 && d <= 30; }), 'Expiring in 30 days', '#f59e0b');
+}
+// "Visa expiring on 14 December" → 2026-12-14 (this year, or next year if that month has passed by more than 2 months)
+function vsExpiry(s){
+  var m = String(s||'').match(/(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i); if(!m) return '';
+  var mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[2].toLowerCase()) / 3 + 1, y = +avToday().slice(0,4), cm = +avToday().slice(5,7);
+  if(mo < cm - 2) y++;
+  return y + '-' + String(mo).padStart(2,'0') + '-' + String(+m[1]).padStart(2,'0');
+}
+// ── Google Sheet import: adds new caregivers, fills only empty fields ──
+function vsCSV(txt){
+  var out = [], row = [], f = '', q = false;
+  for(var i = 0; i < txt.length; i++){ var ch = txt[i];
+    if(q){ if(ch === '"'){ if(txt[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += ch; }
+    else if(ch === '"') q = true; else if(ch === ','){ row.push(f); f = ''; } else if(ch === '\n'){ row.push(f); out.push(row); row = []; f = ''; } else if(ch !== '\r') f += ch; }
+  if(f || row.length){ row.push(f); out.push(row); }
+  return out;
+}
+async function vsFetchTab(tab){
+  var u = 'https://docs.google.com/spreadsheets/d/' + vsSheetId() + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(tab);
+  var r = await fetch(u); if(!r.ok) throw new Error('HTTP ' + r.status);
+  var t = await r.text(); if(/^\s*</.test(t)) throw new Error('the sheet is not shared for viewing');
+  return vsCSV(t);
+}
+async function vsImport(ask){
+  if(ask || !vsSheetId()){ if(!vsAskSheet()) return; }
+  vsStatus('Reading the Google Sheet…');
+  try{
+    var staff = await vsFetchTab('Staff details'), visa = await vsFetchTab('Visa Status'), added = 0, filled = 0, touched = {};
+    var find = function(n){ var k = tkNorm(n); if(!k) return null;
+      return _vs.rows.find(function(r){ return tkNorm(r.name) === k; }) || _vs.rows.find(function(r){ var a = tkNorm(r.name); return a.indexOf(k) === 0 || k.indexOf(a) === 0; }) || null; };
+    var put = function(n, data){
+      n = String(n||'').replace(/\s+/g,' ').trim(); if(!n) return;
+      var r = find(n);
+      if(!r){ r = {id:'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), name:n}; VS_COLS.forEach(function(c){ if(r[c.k] == null) r[c.k] = ''; }); _vs.rows.push(r); added++; touched[r.id] = r; }
+      Object.keys(data).forEach(function(k){ if(data[k] && !r[k]){ r[k] = data[k]; filled++; touched[r.id] = r; } });
+    };
+    var h = (staff[0]||[]).map(function(x){ return String(x).trim().toLowerCase(); }), ix = function(re){ return h.findIndex(function(x){ return re.test(x); }); };
+    var iN = ix(/^caregiver/), iH = ix(/^homecare/), iS = ix(/^current status/), iC = ix(/^city/), iV = ix(/^visa/), iJ = ix(/^joining/), iE = ix(/^eid/);
+    staff.slice(1).forEach(function(r){ if(!/shifa/i.test(r[iH]||'') || !/active/i.test(r[iS]||'')) return;
+      put(r[iN], {city:String(r[iC]||'').trim().toUpperCase(), stage:'Active', visaType:String(r[iV]||'').trim(), eid:iE >= 0 && /yes/i.test(r[iE]||'') ? 'Yes' : ''}); });
+    visa.slice(1).forEach(function(r){ var n = String(r[0]||'').trim(); if(!n || /newly joined/i.test(n)) return;
+      if(/joining/i.test(r[1]||'')) { put(n, {stage:'Joining', shifa:'Pending', notes:String(r[1]).trim()}); return; }
+      var s = (String(r[2]||'') + ' ' + String(r[4]||'')).toLowerCase();
+      put(n, {visaStatus:String(r[1]||'').trim(), expiry:vsExpiry(r[1]), shifa:/done/.test(s) ? 'Done' : /applied/.test(s) ? 'Applied' : /pending/.test(s) ? 'Pending' : '', update:String(r[3]||'').trim(), poc:String(r[5]||'').trim(), stage:'Active'}); });
+    var ids = Object.keys(touched);
+    for(var i = 0; i < ids.length; i++) await vsSaveRow(touched[ids[i]]);
+    vsRender(); vsStatus('✓ Imported: ' + added + ' new caregiver' + (added === 1 ? '' : 's') + ', ' + filled + ' empty field' + (filled === 1 ? '' : 's') + ' filled');
+  }catch(e){ console.warn('[visa] import', e); vsStatus('⚠ Could not read the Google Sheet (' + (e && e.message || e) + '). Share it as "Anyone with the link can view" and try again.'); }
+}
+function vsDownload(){
+  var list = vsFiltered(), head = VS_COLS.map(function(c){ return c.l; }), rows = list.map(function(r){ return VS_COLS.map(function(c){ return r[c.k]||''; }); });
+  var name = 'valeo-shifa-visa-status-' + avToday();
+  if(typeof XLSX !== 'undefined'){ var wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); ws['!cols'] = VS_COLS.map(function(c){ return {wch:Math.round(c.w/7)}; }); XLSX.utils.book_append_sheet(wb, ws, 'Visa Status'); XLSX.writeFile(wb, name + '.xlsx'); }
+  else { var csv = [head].concat(rows).map(function(r){ return r.map(function(v){ v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv'})); a.download = name + '.csv'; a.click(); }
+}
 function uaDownload(){
   if(!_ua.last.length && !confirm('There are no unassigned orders for this selection. Download an empty file?')) return;
   var HCV = ooIsHC();
@@ -26204,7 +26426,7 @@ function uaDownload(){
 // ═════════════════════════════════════════════════════════════════
 var NAV_GROUPS = [
   {id:'sched',   label:'🗓 Scheduling',        short:'🗓 Schedule', tabs:['roster','planner','avail','ops','openorders','unassigned']},
-  {id:'hc',      label:'🏥 Homecare Partners', short:'🏥 Partners', tabs:['profiles','exclusive','tickets','leave','complaints','penalty','supply']},
+  {id:'hc',      label:'🏥 Homecare Partners', short:'🏥 Partners', tabs:['profiles','exclusive','visa','tickets','leave','complaints','penalty','supply']},
   {id:'growth',  label:'🎯 Leads & Clients',   short:'🎯 Leads',    tabs:['customers','customleads','bsleads','expecting','mumz']},
   {id:'finance', label:'💰 Finance & Reports', short:'💰 Finance',  tabs:['analytics','pl','invoicing','odrev','transport']}
 ];
