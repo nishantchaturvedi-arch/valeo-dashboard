@@ -681,6 +681,10 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-
 .od-tbl tbody tr.od-click{cursor:pointer}
 .od-tbl .od-grp{border-left:1px solid var(--border)}
 .vs-tbl td{padding:3px 4px;vertical-align:top}
+.gs-tbl td{padding:2px 3px;vertical-align:top}.gs-tbl th{position:sticky;top:0;z-index:1;text-align:left;white-space:nowrap}
+.gs-tbl td.gs-rn{color:var(--text3);font-size:10px;text-align:right;padding-top:7px}
+.gs-tbl .vs-in{min-width:90px}.gs-tbl td:nth-child(2) .vs-in{min-width:170px;font-weight:600}.gs-tbl .gs-saving{background:rgba(245,158,11,.15)!important}.gs-tbl .gs-ok{background:rgba(34,197,94,.18)!important}.gs-tbl .gs-bad{background:rgba(248,81,73,.18)!important}
+.gs-tbl a.gs-link{font-size:10px;color:var(--accent);margin-left:4px}
 .vs-in{width:100%;box-sizing:border-box;background:transparent;border:1px solid transparent;border-radius:5px;color:inherit;font:inherit;font-size:12px;padding:4px 5px;resize:vertical;min-height:26px}
 .vs-in:hover{border-color:var(--border)}.vs-in:focus{border-color:var(--accent);background:var(--bg3);outline:none}
 select.vs-in{cursor:pointer}
@@ -1116,6 +1120,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <button class="main-tab" onclick="switchTab(&#39;expecting&#39;)">🤰 Expecting Mothers</button>
  <button class="main-tab" onclick="switchTab(&#39;exclusive&#39;)">👑 Exclusive CGs</button>
  <button class="main-tab vs-tab" onclick="switchTab(&#39;visa&#39;)">🛂 Shifa Visa Status</button>
+ <button class="main-tab" onclick="switchTab(&#39;cgsheet&#39;)">📗 Caregiver Sheet</button>
  <button class="main-tab" onclick="switchTab(&#39;customers&#39;)">👥 Customer Insights</button>
  <button class="main-tab" onclick="switchTab(&#39;openorders&#39;)">⏰ Open Orders</button>
  <button class="main-tab" onclick="switchTab(&#39;unassigned&#39;)">🚨 Unassigned Orders</button>
@@ -11247,6 +11252,28 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   </div>
  </div>
 </div>
+<div class="page" id="page-cgsheet">
+ <div class="tk-bar">
+  <div style="font-size:15px;font-weight:700">📗 Caregiver Sheet</div>
+  <div class="cu-seg" id="gs-tabs"></div>
+  <input id="gs-q" class="tk-inp" type="text" placeholder="Search…" oninput="gsRender()" style="width:180px">
+  <select id="gs-f1" class="tk-inp" onchange="gsRender()" style="display:none"></select>
+  <select id="gs-f2" class="tk-inp" onchange="gsRender()" style="display:none"></select>
+  <button class="tk-btn pri" onclick="gsAddOpen()" id="gs-add-btn">+ Add row</button>
+  <button class="tk-btn" onclick="gsLoad(true)">↻ Refresh</button>
+  <button class="tk-btn" id="gs-conn-btn" onclick="vsConnOpen()">🔗 Connect sheet</button>
+  <span id="gs-status" style="font-size:11px;color:var(--text3)"></span>
+ </div>
+ <div class="tk-page">
+  <div id="gs-msg"></div>
+  <div class="tk-card" id="gs-add" style="display:none"><div class="tk-card-h"><span>Add a row to <b id="gs-add-tab"></b></span><button class="tk-x" onclick="gsAddClose()">✕</button></div>
+   <div id="gs-add-form" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;padding:12px"></div>
+   <div style="display:flex;gap:8px;padding:0 12px 12px"><button class="tk-btn" onclick="gsAddClose()">Cancel</button><button class="tk-btn pri" id="gs-add-save" onclick="gsAddSave()">Add to sheet</button><span id="gs-add-msg" style="font-size:11px;align-self:center"></span></div></div>
+  <div class="tk-card"><div class="tk-card-h"><span id="gs-title">Sheet</span><span style="font-size:10px;font-weight:400;color:var(--text3)">Click a cell to edit · saved straight to the Google Sheet · refreshes every minute</span></div>
+   <div class="tk-scroll" style="max-height:72vh;overflow:auto"><table class="tk-tbl gs-tbl" id="gs-tbl"></table></div></div>
+  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Live from the Google Sheet "Active Caregivers: Babysitting" through its Apps Script web app (<code>apps-script/valeo-caregiver-sheet.gs</code> in the dashboard repository). Edits and new rows are written to the sheet straight away. If someone changed the same cell in the sheet after you loaded it, the dashboard shows their value and does not overwrite it. The connection link and key are kept only in this browser.</div>
+ </div>
+</div>
 <div class="page" id="page-visa">
  <div class="tk-bar">
   <div style="font-size:15px;font-weight:700">🛂 Shifa Visa Status</div>
@@ -11274,7 +11301,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
 <div class="tk-modal" id="vs-conn" onclick="if(event.target===this)vsConnClose()">
  <div class="tk-modal-box" style="max-width:560px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-size:15px;font-weight:700">🔗 Connect the Google Sheet</div><button class="tk-x" style="font-size:20px" onclick="vsConnClose()">✕</button></div>
-  <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-bottom:10px">In the sheet "Active Caregivers: Babysitting": <b>Extensions → Apps Script</b>, paste the script from the dashboard repository (<code>apps-script/shifa-visa-tracker.gs</code>), Save, run <b>setup</b> once and copy the key from the Execution log. Then <b>Deploy → New deployment → Web app</b> (Execute as: Me, Who has access: Anyone) and copy the URL. Everyone using this page then reads and writes the sheet tab <b>Shifa Visa Tracker</b>.</div>
+  <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-bottom:10px">In the sheet "Active Caregivers: Babysitting": <b>Extensions → Apps Script</b>, paste the script from the dashboard repository (<code>apps-script/valeo-caregiver-sheet.gs</code>), Save, run <b>setup</b> once and copy the key from the Execution log. Then <b>Deploy → New deployment → Web app</b> (Execute as: Me, Who has access: Anyone) and copy the URL. The Caregiver Sheet page then reads and edits Staff details, Visa Status and Homecare POC, and the Shifa Visa Status page uses the tab <b>Shifa Visa Tracker</b>. The link and key are kept only in this browser; enter them once on each computer.</div>
   <div style="font-size:12px;font-weight:600;margin:6px 0 4px">Web app URL</div>
   <input id="vs-c-url" class="tk-inp" style="width:100%;box-sizing:border-box" placeholder="https://script.google.com/macros/s/…/exec">
   <div style="font-size:12px;font-weight:600;margin:10px 0 4px">Key</div>
@@ -13528,7 +13555,7 @@ function switchTab(tab){
   if(tab==='mumz'){setTimeout(switchToMumz,80);}
   var _tabLbl={calendar:'calendar',analytics:'utilisation analytics',ops:'operations',planner:'schedule builder',roster:'roster',
     daily:'daily orders',supply:'supply',customleads:'lead tracker',bsleads:'babysitting leads',
-    complaints:'complaint',exclusive:'exclusive cgs',customers:'customer insights',openorders:'open orders',unassigned:'unassigned orders',visa:'shifa visa status',profiles:'caregiver profiles',odrev:'revenue by order date',invoicing:'invoicing',penalty:'penalty',expecting:'expecting',tickets:'hc tickets',leave:'leave applications',
+    complaints:'complaint',exclusive:'exclusive cgs',customers:'customer insights',openorders:'open orders',unassigned:'unassigned orders',visa:'shifa visa status',cgsheet:'caregiver sheet',profiles:'caregiver profiles',odrev:'revenue by order date',invoicing:'invoicing',penalty:'penalty',expecting:'expecting',tickets:'hc tickets',leave:'leave applications',
     mumz:'mumzworld orders', avail:'availability search', transport:'transport charges', pl:'p&l'}[tab]||tab;
   document.querySelectorAll('.main-tab').forEach(b=>b.classList.toggle('active',b.textContent.toLowerCase().includes(_tabLbl)));
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -13553,6 +13580,7 @@ function switchTab(tab){
   if(tab==='openorders'){ooRender();}
   if(tab==='unassigned'){uaRender();}
   if(tab==='visa'){vsInit();}
+  if(tab==='cgsheet'){if(_session&&_session.role!=='master'){alert('Master access only');return;}gsInit();}
   if(tab==='profiles'){cpInit();}
   if(tab==='odrev'){odRender();}
   if(tab==='invoicing'){initInvoicing();}
@@ -26378,20 +26406,18 @@ function vsInit(){
 function vsCfg(){ try{ return JSON.parse(localStorage.getItem('valeo_visa_conn')||'null') || {}; }catch(e){ return {}; } }
 function vsSetCfg(c){ try{ localStorage.setItem('valeo_visa_conn', JSON.stringify(c||{})); }catch(e){} }
 function vsOn(){ var c = vsCfg(); return !!(c.url && c.key); }
-async function vsApi(action, extra, cfg){
+async function vsApi(action, extra, cfg, query){
   var c = cfg || vsCfg(), body = Object.assign({key:c.key, action:action, user:(_session && _session.username) || ''}, extra||{}), res;
-  if(action === 'list') res = await fetch(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + 'action=list&key=' + encodeURIComponent(c.key));
+  if(action === 'list' || action === 'read'){
+    var qs = 'action=' + action + '&key=' + encodeURIComponent(c.key) + Object.keys(query||{}).map(function(k){ return '&' + k + '=' + encodeURIComponent(query[k]); }).join('');
+    res = await fetch(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + qs);
+  }
   else res = await fetch(c.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)});
   var j; try{ j = await res.json(); }catch(e){ throw new Error('the web app did not answer (check the URL and that access is "Anyone")'); }
-  if(!j.ok) throw new Error(j.error || 'sheet error');
+  if(!j.ok){ var er = new Error(j.error || 'sheet error'); if(j.conflict) er.current = j.current; throw er; }
   return j;
 }
-async function vsCfgShared(){
-  try{ if(!_db) await initFirebase(); if(!_db) return;
-    var d = await _db.collection('valeo_visa_shifa_cfg').doc('config').get();
-    if(d.exists){ var v = d.data()||{}; var c = vsCfg(); if(v.url && v.key && (v.url !== c.url || v.key !== c.key)) vsSetCfg({url:v.url, key:v.key}); if(v.off && vsOn()) vsSetCfg({}); }
-  }catch(e){ console.warn('[visa] cfg', e); }
-}
+async function vsCfgShared(){ /* the web app key stays in this browser only */ }
 function vsConnOpen(){ var c = vsCfg(); document.getElementById('vs-c-url').value = c.url||''; document.getElementById('vs-c-key').value = c.key||''; document.getElementById('vs-c-msg').textContent = vsOn() ? 'Connected.' : ''; document.getElementById('vs-c-off').style.display = vsOn() ? '' : 'none'; document.getElementById('vs-conn').classList.add('show'); }
 function vsConnClose(){ document.getElementById('vs-conn').classList.remove('show'); }
 async function vsConnSave(){
@@ -26402,14 +26428,14 @@ async function vsConnSave(){
   try{
     var j = await vsApi('list', null, c);
     vsSetCfg(c);
-    try{ if(_db) await _db.collection('valeo_visa_shifa_cfg').doc('config').set({url:c.url, key:c.key, off:false, by:(_session && _session.username)||'', at:new Date().toISOString()}); }catch(e){}
     m.textContent = '✓ Connected: ' + j.rows.length + ' caregivers on the Shifa Visa Tracker tab.';
-    _vs.loaded = false; await vsLoad(); setTimeout(vsConnClose, 700);
+    _vs.loaded = false; if(document.getElementById('page-visa').classList.contains('active')) await vsLoad(); else { _gs.data = {}; gsLoad(true); }
+    setTimeout(vsConnClose, 700);
   }catch(e){ m.textContent = '⚠ ' + (e && e.message || e); }
 }
 async function vsConnOff(){
-  if(!confirm('Disconnect the Google Sheet for everyone? The page goes back to the dashboard copy of the list.')) return;
-  vsSetCfg({}); try{ if(_db) await _db.collection('valeo_visa_shifa_cfg').doc('config').set({off:true, url:'', key:''}); }catch(e){}
+  if(!confirm('Disconnect the Google Sheet in this browser?')) return;
+  vsSetCfg({});
   vsConnClose(); _vs.loaded = false; vsLoad();
 }
 async function vsSync(){
@@ -26577,6 +26603,120 @@ async function vsImport(staff, visa){
     vsRender(); vsStatus('✓ Imported: ' + added + ' new caregiver' + (added === 1 ? '' : 's') + ', ' + filled + ' empty field' + (filled === 1 ? '' : 's') + ' filled');
   }catch(e){ console.warn('[visa] import', e); vsStatus('⚠ Import failed: ' + (e && e.message || e)); }
 }
+// ═════════ CAREGIVER SHEET: live view and editing of the Google Sheet's tabs ═════════
+var _gs = {tab:'Staff details', tabs:['Staff details','Visa Status','Homecare POC'], data:{}, timer:null, busy:0};
+function gsInit(){
+  gsTabsHTML();
+  if(!_gs.timer) _gs.timer = setInterval(function(){
+    var pg = document.getElementById('page-cgsheet');
+    if(pg && pg.classList.contains('active') && !_gs.busy && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#gs-tbl, #gs-add'))) gsLoad(false);
+  }, 60000);
+  gsLoad(!_gs.data[_gs.tab]);
+}
+function gsTabsHTML(){
+  var el = document.getElementById('gs-tabs'); if(!el) return;
+  el.innerHTML = _gs.tabs.map(function(n){ return '<button class="' + (n === _gs.tab ? 'on' : '') + '" onclick="gsTab(\'' + n.replace(/'/g, "\\'") + '\')">' + tkEsc(n) + '</button>'; }).join('');
+}
+function gsTab(n){ _gs.tab = n; gsTabsHTML(); document.getElementById('gs-q').value = ''; ['gs-f1','gs-f2'].forEach(function(i){ document.getElementById(i).value = ''; }); gsAddClose(); if(_gs.data[n]) gsRender(); gsLoad(!_gs.data[n]); }
+function gsSt(txt){ var e = document.getElementById('gs-status'); if(e) e.textContent = txt; }
+async function gsLoad(show){
+  var b = document.getElementById('gs-conn-btn'); if(b) b.textContent = vsOn() ? '🟢 Sheet connected' : '🔗 Connect sheet';
+  if(!vsOn()){
+    document.getElementById('gs-msg').innerHTML = '<div class="note" style="margin:0 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;line-height:1.7;background:var(--bg3)"><b>Not connected yet.</b> In the sheet: Extensions → Apps Script, paste <code>apps-script/valeo-caregiver-sheet.gs</code> from the dashboard repository, Save, run <b>setup</b> and copy the key from the Execution log; then Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone) and copy the URL. Click <b>Connect sheet</b> and paste both.</div>';
+    document.getElementById('gs-tbl').innerHTML = ''; gsSt(''); return;
+  }
+  document.getElementById('gs-msg').innerHTML = '';
+  if(show) gsSt('Loading ' + _gs.tab + '…');
+  try{
+    var tab = _gs.tab, j = await vsApi('read', null, null, {tab:tab});
+    _gs.data[tab] = j.values || []; _gs.at = new Date();
+    if(tab === _gs.tab) gsRender();
+    gsSt('Synced ' + _gs.at.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}));
+  }catch(e){ gsSt(''); document.getElementById('gs-msg').innerHTML = '<div style="margin:0 0 14px;padding:10px 14px;border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.1);border-radius:8px;font-size:12px">⚠ Could not read the sheet: ' + tkEsc(e && e.message || String(e)) + ' <button class="tk-btn" onclick="gsLoad(true)">↻ Retry</button></div>'; }
+}
+// header = first row with at least two filled cells; columns with no header and no data are hidden
+function gsShape(v){
+  var h = v.findIndex(function(r){ return r.filter(function(x){ return String(x).trim(); }).length >= 2; }); if(h < 0) h = 0;
+  var width = Math.max(0, ...v.map(function(r){ return r.length; })), cols = [];
+  for(var c = 0; c < width; c++){
+    var name = String((v[h]||[])[c]||'').trim(), used = v.some(function(r, i){ return i > h && String(r[c]||'').trim(); });
+    if(name || used) cols.push({c:c, name:name || ('Column ' + String.fromCharCode(65 + (c % 26)))});
+  }
+  return {h:h, cols:cols};
+}
+function gsFilters(sh, v){
+  var pick = function(re){ return sh.cols.find(function(x){ return re.test(x.name); }); };
+  var f1 = pick(/^homecare/i), f2 = pick(/^current status/i) || pick(/^status/i);
+  [['gs-f1', f1, 'All homecares'], ['gs-f2', f2, 'Any status']].forEach(function(z){
+    var el = document.getElementById(z[0]), col = z[1];
+    if(!col){ el.style.display = 'none'; el.dataset.c = ''; return; }
+    var cur = el.value, vals = [...new Set(v.slice(sh.h + 1).map(function(r){ return String(r[col.c]||'').trim(); }).filter(Boolean))].sort(function(a,b){ return a.toLowerCase().localeCompare(b.toLowerCase()); });
+    el.innerHTML = '<option value="">' + z[2] + '</option>' + vals.map(function(x){ return '<option' + (x === cur ? ' selected' : '') + '>' + tkEsc(x) + '</option>'; }).join('');
+    el.style.display = ''; el.dataset.c = col.c;
+  });
+}
+function gsRender(){
+  var v = _gs.data[_gs.tab] || [], tb = document.getElementById('gs-tbl'); if(!tb) return;
+  if(tb.contains(document.activeElement)) return;   // do not redraw under someone typing
+  var sh = gsShape(v); gsFilters(sh, v);
+  var q = (document.getElementById('gs-q').value||'').toLowerCase().trim();
+  var f = ['gs-f1','gs-f2'].map(function(i){ var el = document.getElementById(i); return el.dataset.c !== '' && el.value ? {c:+el.dataset.c, v:el.value} : null; }).filter(Boolean);
+  var rows = [];
+  for(var i = sh.h + 1; i < v.length; i++){
+    var r = v[i]||[];
+    if(!r.some(function(x){ return String(x).trim(); })) continue;
+    if(q && r.join(' ').toLowerCase().indexOf(q) < 0) continue;
+    if(f.some(function(z){ return String(r[z.c]||'').trim() !== z.v; })) continue;
+    rows.push(i);
+  }
+  document.getElementById('gs-title').textContent = _gs.tab + ' · ' + rows.length + ' rows';
+  tb.innerHTML = '<thead><tr><th>#</th>' + sh.cols.map(function(x){ return '<th>' + tkEsc(x.name) + '</th>'; }).join('') + '</tr></thead><tbody>'
+    + rows.map(function(i){ var r = v[i]||[];
+        return '<tr><td class="gs-rn">' + (i + 1) + '</td>' + sh.cols.map(function(x){
+          var val = String(r[x.c] == null ? '' : r[x.c]);
+          return '<td><textarea class="vs-in" rows="1" data-r="' + (i + 1) + '" data-c="' + (x.c + 1) + '" onchange="gsEdit(this)">' + tkEsc(val) + '</textarea>'
+            + (/^https?:\/\//.test(val) ? '<a class="gs-link" href="' + tkEsc(val) + '" target="_blank" rel="noopener">open</a>' : '') + '</td>';
+        }).join('') + '</tr>'; }).join('')
+    + (rows.length ? '' : '<tr><td class="tk-empty" colspan="' + (sh.cols.length + 1) + '">No rows match.</td></tr>') + '</tbody>';
+}
+async function gsEdit(el){
+  var row = +el.dataset.r, col = +el.dataset.c, tab = _gs.tab, v = _gs.data[tab] || [], old = String(((v[row-1]||[])[col-1]) == null ? '' : v[row-1][col-1]), val = el.value;
+  if(val === old) return;
+  el.classList.remove('gs-ok','gs-bad'); el.classList.add('gs-saving'); _gs.busy++;
+  try{
+    var j = await vsApi('set', {tab:tab, row:row, col:col, value:val, expect:old});
+    (v[row-1] = v[row-1] || [])[col-1] = j.value; el.value = j.value; el.classList.remove('gs-saving'); el.classList.add('gs-ok'); gsSt('✓ Saved row ' + row);
+    setTimeout(function(){ el.classList.remove('gs-ok'); }, 1500);
+  }catch(e){
+    el.classList.remove('gs-saving'); el.classList.add('gs-bad');
+    var m = e && e.message || String(e);
+    if(e && e.current !== undefined){ (v[row-1] = v[row-1] || [])[col-1] = e.current; el.value = e.current; m = 'Someone changed this cell in the sheet. It now shows their value; edit again if needed.'; }
+    gsSt('⚠ ' + m);
+  }
+  _gs.busy--;
+}
+function gsAddOpen(){
+  if(!vsOn()){ vsConnOpen(); return; }
+  var v = _gs.data[_gs.tab] || [], sh = gsShape(v);
+  document.getElementById('gs-add-tab').textContent = _gs.tab;
+  document.getElementById('gs-add-form').innerHTML = sh.cols.map(function(x){ return '<label style="display:grid;gap:3px;font-size:11px;color:var(--text2)">' + tkEsc(x.name) + '<input class="tk-inp" data-c="' + x.c + '" style="width:100%;box-sizing:border-box"></label>'; }).join('');
+  document.getElementById('gs-add-msg').textContent = '';
+  document.getElementById('gs-add').style.display = '';
+  var first = document.querySelector('#gs-add-form input'); if(first) first.focus();
+}
+function gsAddClose(){ var e = document.getElementById('gs-add'); if(e) e.style.display = 'none'; }
+async function gsAddSave(){
+  var ins = [].slice.call(document.querySelectorAll('#gs-add-form input')), width = 0, vals = [];
+  ins.forEach(function(i){ width = Math.max(width, +i.dataset.c + 1); });
+  for(var c = 0; c < width; c++) vals.push('');
+  ins.forEach(function(i){ vals[+i.dataset.c] = i.value.trim(); });
+  var m = document.getElementById('gs-add-msg'), b = document.getElementById('gs-add-save');
+  if(!vals.some(Boolean)){ m.textContent = 'Fill in at least one field.'; return; }
+  b.disabled = true; m.textContent = 'Adding…'; _gs.busy++;
+  try{ var j = await vsApi('append', {tab:_gs.tab, values:vals}); gsAddClose(); gsSt('✓ Added as row ' + j.row); _gs.busy--; await gsLoad(false); }
+  catch(e){ m.textContent = '⚠ ' + (e && e.message || e); _gs.busy--; }
+  b.disabled = false;
+}
 function vsDownload(){
   var list = vsFiltered(), head = VS_COLS.map(function(c){ return c.l; }), rows = list.map(function(r){ return VS_COLS.map(function(c){ return r[c.k]||''; }); });
   var name = 'valeo-shifa-visa-status-' + avToday();
@@ -26610,7 +26750,7 @@ function uaDownload(){
 // ═════════════════════════════════════════════════════════════════
 var NAV_GROUPS = [
   {id:'sched',   label:'🗓 Scheduling',        short:'🗓 Schedule', tabs:['roster','planner','avail','ops','openorders','unassigned']},
-  {id:'hc',      label:'🏥 Homecare Partners', short:'🏥 Partners', tabs:['profiles','exclusive','visa','tickets','leave','complaints','penalty','supply']},
+  {id:'hc',      label:'🏥 Homecare Partners', short:'🏥 Partners', tabs:['profiles','exclusive','visa','cgsheet','tickets','leave','complaints','penalty','supply']},
   {id:'growth',  label:'🎯 Leads & Clients',   short:'🎯 Leads',    tabs:['customers','customleads','bsleads','expecting','mumz']},
   {id:'finance', label:'💰 Finance & Reports', short:'💰 Finance',  tabs:['analytics','pl','invoicing','odrev','transport']}
 ];
