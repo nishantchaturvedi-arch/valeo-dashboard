@@ -26413,8 +26413,13 @@ async function vsApi(action, extra, cfg, query){
     res = await fetch(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + qs).catch(function(){ return null; });
   }
   else res = await fetch(c.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)}).catch(function(){ return null; });
-  var j; try{ if(!res) throw 0; j = await res.json(); }catch(e){ throw new Error('the web app asked for a Google sign-in or did not answer. In Apps Script, Deploy → Manage deployments → Edit, set "Who has access" to Anyone (not only feelvaleo.com), choose New version and Deploy, then connect again'); }
-  if(!j.ok){ var er = new Error(j.error || 'sheet error'); if(j.conflict) er.current = j.current; throw er; }
+  if(!res) throw new Error('the web app asked for a Google sign-in. Check in Apps Script → Deploy → Manage deployments → Edit: "Execute as" must be Me and "Who has access" Anyone, then New version → Deploy. Test: open the URL with ?action=tabs&key=YOUR_KEY at the end in a private (incognito) window; it should show {"ok":true,...}');
+  var txt = await res.text(), j;
+  try{ j = JSON.parse(txt); }catch(e){
+    var er0 = new Error(/<title>[^<]*(error|Error)/.test(txt) || /TypeError|ReferenceError|Exception/.test(txt) ? 'the script ran but failed. In Apps Script, open Executions to see the error; make sure the whole script was pasted and setup was run, then Deploy → Manage deployments → Edit → New version' : 'the web app sent back a page instead of data (usually a Google sign-in page). Check "Execute as: Me" and "Who has access: Anyone", then New version → Deploy');
+    er0.kind = 'app'; throw er0;
+  }
+  if(!j.ok){ var er = new Error(j.error === 'wrong key' ? 'the key does not match. Run setup again in Apps Script and copy the key from the Execution log' : (j.error || 'sheet error')); er.kind = 'app'; if(j.conflict) er.current = j.current; throw er; }
   return j;
 }
 async function vsCfgShared(){ /* the web app key stays in this browser only */ }
@@ -26427,7 +26432,15 @@ async function vsConnSave(){
   if(!c.key){ m.textContent = '⚠ Enter the key from the Execution log.'; return; }
   m.textContent = 'Testing…';
   try{
-    var j = await vsApi('list', null, c);
+    var j;
+    try{ j = await vsApi('list', null, c); }
+    catch(e1){
+      // workspace links (/a/macros/<domain>/) ask for a sign-in; the same deployment also answers on the plain link
+      var plain = c.url.replace(/\/a\/macros\/[^/]+\/s\//, '/macros/s/');
+      if(plain === c.url || e1.kind === 'app') throw e1;
+      m.textContent = 'Trying the public form of the link…';
+      j = await vsApi('list', null, {url:plain, key:c.key}); c.url = plain;
+    }
     vsSetCfg(c);
     m.textContent = '✓ Connected: ' + j.rows.length + ' caregivers on the Shifa Visa Tracker tab.';
     _vs.loaded = false; if(document.getElementById('page-visa').classList.contains('active')) await vsLoad(); else { _gs.data = {}; gsLoad(true); }
