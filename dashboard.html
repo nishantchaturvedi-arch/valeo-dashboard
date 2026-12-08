@@ -26410,10 +26410,10 @@ async function vsApi(action, extra, cfg, query){
   var c = cfg || vsCfg(), body = Object.assign({key:c.key, action:action, user:(_session && _session.username) || ''}, extra||{}), res;
   if(action === 'list' || action === 'read'){
     var qs = 'action=' + action + '&key=' + encodeURIComponent(c.key) + Object.keys(query||{}).map(function(k){ return '&' + k + '=' + encodeURIComponent(query[k]); }).join('');
-    res = await fetch(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + qs);
+    res = await fetch(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + qs).catch(function(){ return null; });
   }
-  else res = await fetch(c.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)});
-  var j; try{ j = await res.json(); }catch(e){ throw new Error('the web app did not answer (check the URL and that access is "Anyone")'); }
+  else res = await fetch(c.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)}).catch(function(){ return null; });
+  var j; try{ if(!res) throw 0; j = await res.json(); }catch(e){ throw new Error('the web app asked for a Google sign-in or did not answer. In Apps Script, Deploy → Manage deployments → Edit, set "Who has access" to Anyone (not only feelvaleo.com), choose New version and Deploy, then connect again'); }
   if(!j.ok){ var er = new Error(j.error || 'sheet error'); if(j.conflict) er.current = j.current; throw er; }
   return j;
 }
@@ -26422,7 +26422,8 @@ function vsConnOpen(){ var c = vsCfg(); document.getElementById('vs-c-url').valu
 function vsConnClose(){ document.getElementById('vs-conn').classList.remove('show'); }
 async function vsConnSave(){
   var c = {url:document.getElementById('vs-c-url').value.trim(), key:document.getElementById('vs-c-key').value.trim()}, m = document.getElementById('vs-c-msg');
-  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(c.url)){ m.textContent = '⚠ The URL should look like https://script.google.com/macros/s/…/exec'; return; }
+  c.url = c.url.replace(/\?.*$/, '');
+  if(!/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[^/]+\/exec$/.test(c.url)){ m.textContent = '⚠ The URL should look like https://script.google.com/macros/s/…/exec'; return; }
   if(!c.key){ m.textContent = '⚠ Enter the key from the Execution log.'; return; }
   m.textContent = 'Testing…';
   try{
