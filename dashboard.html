@@ -10172,8 +10172,9 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
    <label><input type="radio" name="on-scope" id="on-scope-day" value="day"> This day only</label>
    <span style="flex:1"></span>
    <button type="button" class="tk-btn" onclick="onDelete()" id="on-del" style="display:none">Remove</button>
-   <button type="button" class="tk-btn pri" onclick="onSave()">Save note</button>
+   <button type="button" class="tk-btn pri" onclick="onSave()" id="on-save">Save note</button>
   </div>
+  <div id="on-msg" style="font-size:11px;margin-top:4px"></div>
   <div id="on-meta" style="font-size:10px;color:var(--text3);margin-top:4px"></div>
  </div>
  </div>
@@ -16116,31 +16117,50 @@ function onFillBox(cg, date, orderId){
   document.getElementById('on-text').value = cur ? cur.note : '';
   document.getElementById(c ? 'on-scope-day' : 'on-scope-all').checked = true;
   document.getElementById('on-del').style.display = cur ? '' : 'none';
+  onBusy(false); onMsg('');
   document.getElementById('on-meta').textContent = cur ? 'Order #' + (r.order_id||r.child_order_id) + ' · last edited by ' + (cur.by||'—') + (cur.at ? ' on ' + String(cur.at).slice(0,16).replace('T',' ') : '') : 'Order #' + (r.order_id||r.child_order_id) + (r.client_name ? ' · ' + r.client_name : '');
+}
+function onBusy(on, label){
+  var b = document.getElementById('on-save'), d = document.getElementById('on-del');
+  if(b){ b.disabled = on; b.textContent = on ? (label || 'Saving…') : 'Save note'; }
+  if(d) d.disabled = on;
+}
+function onMsg(txt, bad){ var m = document.getElementById('on-msg'); if(m){ m.textContent = txt || ''; m.style.color = bad ? 'var(--sick)' : 'var(--text2)'; } }
+// a write that does not answer in 12 s is reported instead of leaving the button spinning
+function onWithTimeout(pr){ return Promise.race([pr, new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('no answer from the database (check the connection and try again)')); }, 12000); })]); }
+function onDone(txt){
+  if(typeof closeOvModal === 'function') closeOvModal(); else { var m = document.getElementById('override-modal'); if(m) m.classList.remove('show'); }
+  if(typeof renderRoster === 'function') renderRoster();
+  if(typeof tkToast === 'function') tkToast(txt);
 }
 async function onSave(){
   var r = window._onRec; if(!r) return;
   var note = document.getElementById('on-text').value.trim(), day = document.getElementById('on-scope-day').checked;
-  if(day && !r.child_order_id){ alert('This booking has no day-level order number, so the note is saved for the whole order.'); day = false; }
-  var key = day ? 'c_' + r.child_order_id : 'o_' + r.order_id, other = day ? (r.order_id && 'o_' + r.order_id) : (r.child_order_id && 'c_' + r.child_order_id);
   if(!note){ return onDelete(); }
+  if(day && !r.child_order_id) day = false;
+  var key = day ? 'c_' + r.child_order_id : 'o_' + r.order_id, other = day ? '' : (r.child_order_id && 'c_' + r.child_order_id);
   var v = {note:note.slice(0,200), order_id:r.order_id||'', child_order_id:day ? r.child_order_id : '', client:r.client_name||'', by:(_session && _session.username)||'', at:new Date().toISOString()};
-  _orderNotes[key] = v;
+  onBusy(true); onMsg('');
   try{
     if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
-    await _db.collection('valeo_order_notes').doc(key).set(v);
-    // a day note replaces nothing; a whole-order note clears an older day note on the same day so the new one shows
-    if(!day && other && _orderNotes[other]){ delete _orderNotes[other]; await _db.collection('valeo_order_notes').doc(other).delete(); }
-  }catch(e){ alert('Could not save the note: ' + (e && e.message || e)); return; }
-  onFillBox(ovCG, ovDate, window._ovOrderId); if(typeof renderRoster === 'function') renderRoster();
+    await onWithTimeout(_db.collection('valeo_order_notes').doc(key).set(v));
+    _orderNotes[key] = v;
+    // a whole-order note replaces an older note on this day, so the new one shows
+    if(other && _orderNotes[other]){ delete _orderNotes[other]; _db.collection('valeo_order_notes').doc(other).delete().catch(function(){}); }
+  }catch(e){ onBusy(false); onMsg('Could not save: ' + (e && e.message || e), true); return; }
+  onBusy(false);
+  onDone('📝 Note saved' + (day ? ' for this day' : ' for the whole order'));
 }
 async function onDelete(){
   var r = window._onRec; if(!r) return;
-  var keys = [r.child_order_id && 'c_' + r.child_order_id, document.getElementById('on-scope-all').checked && r.order_id && 'o_' + r.order_id].filter(Boolean);
-  try{ if(!_db) await initFirebase();
-    for(var i = 0; i < keys.length; i++){ if(_orderNotes[keys[i]]){ delete _orderNotes[keys[i]]; await _db.collection('valeo_order_notes').doc(keys[i]).delete(); } }
-  }catch(e){ alert('Could not remove the note: ' + (e && e.message || e)); return; }
-  onFillBox(ovCG, ovDate, window._ovOrderId); if(typeof renderRoster === 'function') renderRoster();
+  var keys = [r.child_order_id && 'c_' + r.child_order_id, r.order_id && 'o_' + r.order_id].filter(function(k){ return k && _orderNotes[k]; });
+  if(!keys.length){ onMsg('There is no note to remove.'); return; }
+  onBusy(true, 'Removing…'); onMsg('');
+  try{ if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
+    for(var i = 0; i < keys.length; i++){ await onWithTimeout(_db.collection('valeo_order_notes').doc(keys[i]).delete()); delete _orderNotes[keys[i]]; }
+  }catch(e){ onBusy(false); onMsg('Could not remove: ' + (e && e.message || e), true); return; }
+  onBusy(false);
+  onDone('Note removed');
 }
 function rosterCellClick(cg, ds, ev){
   var _bk = ev && ev.target && ev.target.closest ? ev.target.closest('[data-oid]') : null;
@@ -16164,7 +16184,7 @@ function ovOpenLocation(){
 function ovRaiseTicket(){
   var cg = ovCG, ds = ovDate, oid = window._ovOrderId || '';
   if(typeof closeOvModal === 'function') closeOvModal();
-  else { var m = document.getElementById('ov-modal'); if(m) m.classList.remove('show'); }
+  else { var m = document.getElementById('override-modal'); if(m) m.classList.remove('show'); }
   qtOpen(cg, ds, oid);
 }
 function tkHCOfCaregiver(cg, ds){
