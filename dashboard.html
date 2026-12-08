@@ -11271,7 +11271,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
    <div style="display:flex;gap:8px;padding:0 12px 12px"><button class="tk-btn" onclick="gsAddClose()">Cancel</button><button class="tk-btn pri" id="gs-add-save" onclick="gsAddSave()">Add to sheet</button><span id="gs-add-msg" style="font-size:11px;align-self:center"></span></div></div>
   <div class="tk-card"><div class="tk-card-h"><span id="gs-title">Sheet</span><span style="font-size:10px;font-weight:400;color:var(--text3)">Click a cell to edit · saved straight to the Google Sheet · refreshes every minute</span></div>
    <div class="tk-scroll" style="max-height:72vh;overflow:auto"><table class="tk-tbl gs-tbl" id="gs-tbl"></table></div></div>
-  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Live from the Google Sheet "Active Caregivers: Babysitting" through its Apps Script web app (<code>apps-script/valeo-caregiver-sheet.gs</code> in the dashboard repository). Edits and new rows are written to the sheet straight away. If someone changed the same cell in the sheet after you loaded it, the dashboard shows their value and does not overwrite it. The connection link and key are kept only in this browser.</div>
+  <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Live from the Google Sheet "Active Caregivers: Babysitting" through an n8n workflow (or the sheet's Apps Script web app). Edits and new rows are written to the sheet straight away. If someone changed the same cell in the sheet after you loaded it, the dashboard shows their value and does not overwrite it. The connection link and key are kept only in this browser.</div>
  </div>
 </div>
 <div class="page" id="page-visa">
@@ -11302,8 +11302,9 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <div class="tk-modal-box" style="max-width:560px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-size:15px;font-weight:700">🔗 Connect the Google Sheet</div><button class="tk-x" style="font-size:20px" onclick="vsConnClose()">✕</button></div>
   <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-bottom:10px">In the sheet "Active Caregivers: Babysitting": <b>Extensions → Apps Script</b>, paste the script from the dashboard repository (<code>apps-script/valeo-caregiver-sheet.gs</code>), Save, run <b>setup</b> once and copy the key from the Execution log. Then <b>Deploy → New deployment → Web app</b> (Execute as: Me, Who has access: Anyone) and copy the URL. The Caregiver Sheet page then reads and edits Staff details, Visa Status and Homecare POC, and the Shifa Visa Status page uses the tab <b>Shifa Visa Tracker</b>. The link and key are kept only in this browser; enter them once on each computer.</div>
-  <div style="font-size:12px;font-weight:600;margin:6px 0 4px">Web app URL</div>
-  <input id="vs-c-url" class="tk-inp" style="width:100%;box-sizing:border-box" placeholder="https://script.google.com/macros/s/…/exec">
+  <div style="font-size:11px;color:var(--text2);line-height:1.6;margin-bottom:8px"><b>Or with n8n:</b> import <code>Valeo_Caregiver_Sheet_n8n.json</code>, pick your Google Sheets credential in the two HTTP nodes, set KEY in the Validate node, activate the workflow and paste its Production webhook URL here (Caregiver Sheet page).</div>
+  <div style="font-size:12px;font-weight:600;margin:6px 0 4px">Web app URL or n8n webhook URL</div>
+  <input id="vs-c-url" class="tk-inp" style="width:100%;box-sizing:border-box" placeholder="https://…/webhook/valeo-caregiver-sheet  or  https://script.google.com/macros/s/…/exec">
   <div style="font-size:12px;font-weight:600;margin:10px 0 4px">Key</div>
   <input id="vs-c-key" class="tk-inp" style="width:100%;box-sizing:border-box" placeholder="key printed by setup">
   <div id="vs-c-msg" style="font-size:11px;margin-top:8px;color:var(--text3)"></div>
@@ -26405,7 +26406,23 @@ function vsInit(){
 // ── Google Sheet connection (Apps Script web app in the sheet; URL + key kept in the database, not in this file) ──
 function vsCfg(){ try{ return JSON.parse(localStorage.getItem('valeo_visa_conn')||'null') || {}; }catch(e){ return {}; } }
 function vsSetCfg(c){ try{ localStorage.setItem('valeo_visa_conn', JSON.stringify(c||{})); }catch(e){} }
-function vsOn(){ var c = vsCfg(); return !!(c.url && c.key); }
+function vsIsScript(c){ return /^https:\/\/script\.google\.com\//.test((c||{}).url||''); }
+function vsOn(){ var c = vsCfg(); return !!(c.url && c.key && vsIsScript(c)); }          // Shifa Visa page: Apps Script only
+function gsOn(){ var c = vsCfg(); return !!(c.url && c.key); }                           // Caregiver Sheet page: Apps Script or n8n
+// Caregiver Sheet calls: n8n webhook (form POST, no preflight) or the Apps Script web app
+async function gsApi(action, extra, query, cfg){
+  var c = cfg || vsCfg();
+  if(vsIsScript(c)) return vsApi(action, extra, c, query);
+  var f = new URLSearchParams(); f.set('key', c.key); f.set('action', action);
+  var all = Object.assign({}, query||{}, extra||{});
+  Object.keys(all).forEach(function(k){ var v = all[k]; f.set(k, typeof v === 'object' ? JSON.stringify(v) : (v == null ? '' : String(v))); });
+  var res = await fetch(c.url, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:f.toString()}).catch(function(){ return null; });
+  if(!res) throw new Error('n8n did not answer. Check the workflow is Active, the Production URL is used (not the Test URL), and the Webhook node allows origin *');
+  var txt = await res.text(), j;
+  try{ j = JSON.parse(txt); }catch(e){ throw new Error('n8n sent back something that is not data (HTTP ' + res.status + '). Check the workflow is Active and ends with the Respond node'); }
+  if(!j.ok){ var er = new Error(j.error === 'wrong key' ? 'the key does not match the KEY in the workflow\'s Validate node' : (j.error || 'sheet error')); er.kind = 'app'; if(j.conflict) er.current = j.current; throw er; }
+  return j;
+}
 async function vsApi(action, extra, cfg, query){
   var c = cfg || vsCfg(), body = Object.assign({key:c.key, action:action, user:(_session && _session.username) || ''}, extra||{}), res;
   if(action === 'list' || action === 'read'){
@@ -26428,8 +26445,17 @@ function vsConnClose(){ document.getElementById('vs-conn').classList.remove('sho
 async function vsConnSave(){
   var c = {url:document.getElementById('vs-c-url').value.trim(), key:document.getElementById('vs-c-key').value.trim()}, m = document.getElementById('vs-c-msg');
   c.url = c.url.replace(/\?.*$/, '');
+  if(!c.key){ m.textContent = '⚠ Enter the key.'; return; }
+  if(!vsIsScript(c)){
+    if(!/^https:\/\/[^\s/]+\/.+/.test(c.url)){ m.textContent = '⚠ Paste the n8n Production webhook URL (https://…/webhook/valeo-caregiver-sheet) or the Apps Script /exec URL.'; return; }
+    if(/\/webhook-test\//.test(c.url)){ m.textContent = '⚠ That is the n8n Test URL. Activate the workflow and use the Production URL (…/webhook/…).'; return; }
+    m.textContent = 'Testing n8n…';
+    try{ var jt = await gsApi('tabs', null, null, c); vsSetCfg(c); m.textContent = '✓ Connected through n8n: ' + (jt.tabs||[]).join(', ');
+      _gs.data = {}; if(document.getElementById('page-cgsheet').classList.contains('active')) gsLoad(true); setTimeout(vsConnClose, 900);
+    }catch(e){ m.textContent = '⚠ ' + (e && e.message || e); }
+    return;
+  }
   if(!/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[^/]+\/exec$/.test(c.url)){ m.textContent = '⚠ The URL should look like https://script.google.com/macros/s/…/exec'; return; }
-  if(!c.key){ m.textContent = '⚠ Enter the key from the Execution log.'; return; }
   m.textContent = 'Testing…';
   try{
     var j;
@@ -26634,15 +26660,15 @@ function gsTabsHTML(){
 function gsTab(n){ _gs.tab = n; gsTabsHTML(); document.getElementById('gs-q').value = ''; ['gs-f1','gs-f2'].forEach(function(i){ document.getElementById(i).value = ''; }); gsAddClose(); if(_gs.data[n]) gsRender(); gsLoad(!_gs.data[n]); }
 function gsSt(txt){ var e = document.getElementById('gs-status'); if(e) e.textContent = txt; }
 async function gsLoad(show){
-  var b = document.getElementById('gs-conn-btn'); if(b) b.textContent = vsOn() ? '🟢 Sheet connected' : '🔗 Connect sheet';
-  if(!vsOn()){
-    document.getElementById('gs-msg').innerHTML = '<div class="note" style="margin:0 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;line-height:1.7;background:var(--bg3)"><b>Not connected yet.</b> In the sheet: Extensions → Apps Script, paste <code>apps-script/valeo-caregiver-sheet.gs</code> from the dashboard repository, Save, run <b>setup</b> and copy the key from the Execution log; then Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone) and copy the URL. Click <b>Connect sheet</b> and paste both.</div>';
+  var b = document.getElementById('gs-conn-btn'); if(b) b.textContent = gsOn() ? '🟢 Sheet connected' : '🔗 Connect sheet';
+  if(!gsOn()){
+    document.getElementById('gs-msg').innerHTML = '<div class="note" style="margin:0 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;line-height:1.7;background:var(--bg3)"><b>Not connected yet.</b> In n8n: import the workflow <code>Valeo_Caregiver_Sheet_n8n.json</code>, choose your Google Sheets credential in the nodes <i>Read sheet</i> and <i>Write sheet</i>, put your own key in the <i>Validate</i> node, save and activate it. Then click <b>Connect sheet</b> and paste the Production webhook URL and the same key.</div>';
     document.getElementById('gs-tbl').innerHTML = ''; gsSt(''); return;
   }
   document.getElementById('gs-msg').innerHTML = '';
   if(show) gsSt('Loading ' + _gs.tab + '…');
   try{
-    var tab = _gs.tab, j = await vsApi('read', null, null, {tab:tab});
+    var tab = _gs.tab, j = await gsApi('read', null, {tab:tab});
     _gs.data[tab] = j.values || []; _gs.at = new Date();
     if(tab === _gs.tab) gsRender();
     gsSt('Synced ' + _gs.at.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}));
@@ -26698,7 +26724,7 @@ async function gsEdit(el){
   if(val === old) return;
   el.classList.remove('gs-ok','gs-bad'); el.classList.add('gs-saving'); _gs.busy++;
   try{
-    var j = await vsApi('set', {tab:tab, row:row, col:col, value:val, expect:old});
+    var j = await gsApi('set', {tab:tab, row:row, col:col, value:val, expect:old});
     (v[row-1] = v[row-1] || [])[col-1] = j.value; el.value = j.value; el.classList.remove('gs-saving'); el.classList.add('gs-ok'); gsSt('✓ Saved row ' + row);
     setTimeout(function(){ el.classList.remove('gs-ok'); }, 1500);
   }catch(e){
@@ -26710,7 +26736,7 @@ async function gsEdit(el){
   _gs.busy--;
 }
 function gsAddOpen(){
-  if(!vsOn()){ vsConnOpen(); return; }
+  if(!gsOn()){ vsConnOpen(); return; }
   var v = _gs.data[_gs.tab] || [], sh = gsShape(v);
   document.getElementById('gs-add-tab').textContent = _gs.tab;
   document.getElementById('gs-add-form').innerHTML = sh.cols.map(function(x){ return '<label style="display:grid;gap:3px;font-size:11px;color:var(--text2)">' + tkEsc(x.name) + '<input class="tk-inp" data-c="' + x.c + '" style="width:100%;box-sizing:border-box"></label>'; }).join('');
@@ -26727,7 +26753,7 @@ async function gsAddSave(){
   var m = document.getElementById('gs-add-msg'), b = document.getElementById('gs-add-save');
   if(!vals.some(Boolean)){ m.textContent = 'Fill in at least one field.'; return; }
   b.disabled = true; m.textContent = 'Adding…'; _gs.busy++;
-  try{ var j = await vsApi('append', {tab:_gs.tab, values:vals}); gsAddClose(); gsSt('✓ Added as row ' + j.row); _gs.busy--; await gsLoad(false); }
+  try{ var j = await gsApi('append', {tab:_gs.tab, values:vals}); gsAddClose(); gsSt('✓ Added as row ' + j.row); _gs.busy--; await gsLoad(false); }
   catch(e){ m.textContent = '⚠ ' + (e && e.message || e); _gs.busy--; }
   b.disabled = false;
 }
