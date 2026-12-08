@@ -26711,7 +26711,7 @@ async function gsLoad(show){
   if(show) gsSt('Loading ' + _gs.tab + '…');
   try{
     var tab = _gs.tab, j = await gsApi('read', null, {tab:tab});
-    _gs.data[tab] = j.values || []; _gs.at = new Date();
+    _gs.data[tab] = j.values || []; _gs.links = _gs.links || {}; _gs.links[tab] = j.links || {}; _gs.at = new Date();
     if(tab === _gs.tab) gsRender();
     gsSt('Synced ' + _gs.at.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}));
   }catch(e){ gsSt(''); document.getElementById('gs-msg').innerHTML = '<div style="margin:0 0 14px;padding:10px 14px;border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.1);border-radius:8px;font-size:12px">⚠ Could not read the sheet: ' + tkEsc(e && e.message || String(e)) + ' <button class="tk-btn" onclick="gsLoad(true)">↻ Retry</button></div>'; }
@@ -26744,8 +26744,11 @@ function gsPillCls(v){
   if(/^exclusive/.test(s)) return 'b';
   return 'n';
 }
-function gsCellHTML(val, role){
+function gsLinkOf(r, c){ return ((_gs.links||{})[_gs.tab]||{})[r + ',' + c] || ''; }
+function gsCellHTML(val, role, link){
   var v = String(val == null ? '' : val).trim();
+  // text with a link behind it (e.g. "Lyn (AUH) - Google Drive"): show it as a link
+  if(link && /^https?:\/\//i.test(link)) return '<a class="gs-link" href="' + tkEsc(link) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="' + tkEsc(v || link) + '">Open ↗</a>';
   if(!v) return '<span class="gs-empty">—</span>';
   if(/^https?:\/\//i.test(v)) return '<a class="gs-link" href="' + tkEsc(v) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open ↗</a>';
   if(role === 'cstatus' || role === 'status' || role === 'yesno') return '<span class="gs-pill ' + gsPillCls(v) + '">' + tkEsc(v) + '</span>';
@@ -26802,7 +26805,7 @@ function gsRender(){
     + rows.map(function(i){ var r = v[i]||[];
         return '<tr><td class="gs-rn">' + (i + 1) + '</td>' + sh.cols.map(function(x){
           var val = r[x.c];
-          return '<td' + (x.c === firstC ? ' class="gs-first"' : '') + ' data-r="' + (i + 1) + '" data-c="' + (x.c + 1) + '"><div class="gs-c" title="' + tkEsc(String(val||'')) + '" onclick="gsStartEdit(this.parentNode)">' + gsCellHTML(val, gsColRole(x.name)) + '</div></td>';
+          return '<td' + (x.c === firstC ? ' class="gs-first"' : '') + ' data-r="' + (i + 1) + '" data-c="' + (x.c + 1) + '"><div class="gs-c" title="' + tkEsc(String(val||'')) + '" onclick="gsStartEdit(this.parentNode)">' + gsCellHTML(val, gsColRole(x.name), gsLinkOf(i + 1, x.c + 1)) + '</div></td>';
         }).join('') + '</tr>'; }).join('')
     + (rows.length ? '' : '<tr><td class="tk-empty" colspan="' + (sh.cols.length + 1) + '">No rows match.</td></tr>') + '</tbody>';
 }
@@ -26811,7 +26814,8 @@ function gsStartEdit(td){
   if(_gs.editing) return;
   var row = +td.dataset.r, col = +td.dataset.c, v = _gs.data[_gs.tab] || [], old = String(((v[row-1]||[])[col-1]) == null ? '' : v[row-1][col-1]);
   var sh = gsShape(v), cx = sh.cols.find(function(x){ return x.c === col - 1; }), role = cx ? gsColRole(cx.name) : '';
-  var ed;
+  var lk = gsLinkOf(row, col), ed;
+  if(lk) role = '';
   if(role){
     var opts = [...new Set(v.slice(sh.h + 1).map(function(r){ return String((r||[])[col-1]||'').trim(); }).filter(Boolean))];
     if(role === 'yesno') opts = ['Yes','No'].concat(opts);
@@ -26821,9 +26825,10 @@ function gsStartEdit(td){
     ed.onchange = function(){ if(ed.value === '__other'){ var o = prompt('New value:', old); if(o == null){ gsEndEdit(td, old, null); return; } gsEndEdit(td, old, o); } else gsEndEdit(td, old, ed.value); };
     ed.onblur = function(){ setTimeout(function(){ if(_gs.editing === td) gsEndEdit(td, old, null); }, 150); };
   } else {
-    ed = document.createElement('input'); ed.className = 'gs-ed'; ed.value = old;
-    ed.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); gsEndEdit(td, old, ed.value); } else if(e.key === 'Escape'){ gsEndEdit(td, old, null); } };
-    ed.onblur = function(){ if(_gs.editing === td) gsEndEdit(td, old, ed.value); };
+    ed = document.createElement('input'); ed.className = 'gs-ed'; ed.value = lk || old;
+    var same = function(x){ return lk ? (x === lk ? null : x) : x; };
+    ed.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); gsEndEdit(td, old, same(ed.value)); } else if(e.key === 'Escape'){ gsEndEdit(td, old, null); } };
+    ed.onblur = function(){ if(_gs.editing === td) gsEndEdit(td, old, same(ed.value)); };
   }
   ed.addEventListener('keydown', function(e){ if(e.key === 'Escape') gsEndEdit(td, old, null); });
   _gs.editing = td; td.innerHTML = ''; td.appendChild(ed); ed.focus(); if(ed.select) ed.select();
@@ -26832,7 +26837,9 @@ function gsEndEdit(td, old, val){
   if(_gs.editing !== td) return;
   _gs.editing = null;
   var row = +td.dataset.r, col = +td.dataset.c, v = _gs.data[_gs.tab] || [], sh = gsShape(v), cx = sh.cols.find(function(x){ return x.c === col - 1; }), role = cx ? gsColRole(cx.name) : '';
-  var show = function(x){ td.innerHTML = '<div class="gs-c" title="' + tkEsc(String(x||'')) + '" onclick="gsStartEdit(this.parentNode)">' + gsCellHTML(x, role) + '</div>'; };
+  var show = function(x){ td.innerHTML = '<div class="gs-c" title="' + tkEsc(String(x||'')) + '" onclick="gsStartEdit(this.parentNode)">' + gsCellHTML(x, role, gsLinkOf(row, col)) + '</div>'; };
+  // a new value replaces the cell's old link
+  if(val != null && val !== old && gsLinkOf(row, col)) delete _gs.links[_gs.tab][row + ',' + col];
   if(val == null || val === old){ show(old); return; }
   show(val); gsSave(td, row, col, old, val, show);
 }
