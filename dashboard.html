@@ -296,7 +296,16 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-
 .override-btn:hover{border-color:var(--accent);color:var(--accent)}
 .override-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:none;align-items:center;justify-content:center}
 .override-modal.show{display:flex}
-.override-box{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:22px;width:360px;max-width:95vw}
+.override-box{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px 18px 0;width:420px;max-width:95vw;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
+.override-box .ov-actions{position:sticky;bottom:0;background:var(--bg2);padding:10px 0 16px;margin-top:4px;z-index:2;border-top:1px solid var(--border)}
+@media (max-height:820px){
+  .override-box{padding-top:12px}
+  .override-box .ov-type-btn{padding:6px 8px}
+  .override-box .override-type-grid{gap:6px}
+  .override-box .ov-ticket-btn{padding:7px;font-size:12px}
+  .override-box .on-box{padding:6px 8px}
+  .override-box .on-box textarea{min-height:34px}
+}
 .override-title{font-size:14px;font-weight:600;margin-bottom:14px;color:var(--text)}
 .override-date-info{font-size:12px;color:var(--text2);margin-bottom:14px;padding:8px 12px;background:var(--bg3);border-radius:6px;font-family:monospace}
 .override-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
@@ -10186,7 +10195,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <input class="ov-note" id="ov-time-end" type="text" placeholder="End time e.g. 3:00 PM" style="flex:1;margin-bottom:6px">
  </div>
  </div>
- <textarea class="ov-note" id="ov-note" rows="2" placeholder="Optional note..."></textarea>
+ <textarea class="ov-note" id="ov-note" rows="2" placeholder="Override note (optional, saved with the override)..."></textarea>
  <div class="ov-actions">
  <button class="ov-cancel-btn" onclick="closeOvModal()">Cancel</button>
  <button class="ov-remove-btn" onclick="clearOverride()">Clear</button>
