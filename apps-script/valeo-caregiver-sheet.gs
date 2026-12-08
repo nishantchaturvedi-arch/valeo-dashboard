@@ -1,19 +1,22 @@
 /**
- * Shifa Visa Tracker: connects the "Active Caregivers: Babysitting" sheet to the Valeo dashboard.
+ * Valeo caregiver sheet: connects the "Active Caregivers: Babysitting" sheet to the Valeo dashboard.
+ *
+ * Gives the dashboard live read and edit access to the tabs listed in EDIT_TABS (Staff details,
+ * Visa Status, Homecare POC), and keeps the "Shifa Visa Tracker" tab used by the Shifa Visa Status page.
  *
  * Setup (once):
  *   1. In the sheet: Extensions > Apps Script. Replace everything with this file and Save.
  *   2. Choose the function "setup" in the toolbar and click Run. Allow access when asked.
- *      It creates the tab "Shifa Visa Tracker" (active Shifa caregivers from "Staff details"
- *      plus everyone on "Visa Status") and prints a key in the Execution log. Copy the key.
+ *      It prints a key in the Execution log. Copy the key.
  *   3. Deploy > New deployment > type Web app. Execute as: Me. Who has access: Anyone. Deploy.
- *      Copy the web app URL.
- *   4. Dashboard > Shifa Visa Status > Connect sheet: paste the URL and the key.
+ *      Copy the web app URL (ends in /exec).
+ *   4. Dashboard > Caregiver Sheet (or Shifa Visa Status) > Connect sheet: paste the URL and the key.
  *
- * The sheet stays private: the web app only answers requests that carry the key, and only
- * reads or writes the "Shifa Visa Tracker" tab (it reads Staff details / Visa Status to add
- * caregivers). To change the key, run "newKey" and update it in the dashboard.
+ * The sheet stays private: the web app answers only requests that carry the key, and only for
+ * the tabs listed below. To change the key, run "newKey" and connect again with the new key.
+ * After editing this script, use Deploy > Manage deployments > Edit > New version, so the URL stays the same.
  */
+var EDIT_TABS = ['Staff details', 'Visa Status', 'Homecare POC'];
 var TAB = 'Shifa Visa Tracker';
 var COLS = [
   ['id', 'ID'], ['name', 'Caregiver'], ['city', 'City'], ['stage', 'Stage'],
@@ -58,6 +61,10 @@ function handle_(req) {
     if (a === 'save') return out_({ok: true, row: saveRow_(req.row || {}, req.user || '')});
     if (a === 'delete') { deleteRow_(String(req.id || '')); return out_({ok: true}); }
     if (a === 'sync') { var n = syncFromTabs_(); return out_({ok: true, added: n.added, filled: n.filled, rows: readRows_()}); }
+    if (a === 'tabs') return out_({ok: true, tabs: EDIT_TABS.filter(function (n) { return !!SpreadsheetApp.getActive().getSheetByName(n); })});
+    if (a === 'read') return out_(readTab_(String(req.tab || '')));
+    if (a === 'set') return out_(setCell_(String(req.tab || ''), +req.row, +req.col, req.value, req.expect));
+    if (a === 'append') return out_(appendRow_(String(req.tab || ''), req.values || []));
     return out_({ok: false, error: 'unknown action'});
   } catch (err) {
     return out_({ok: false, error: String(err && err.message || err)});
@@ -181,4 +188,34 @@ function isoDate_(s) {
   s = String(s || '').trim(); if (!s) return '';
   var d = new Date(s); if (isNaN(d)) return '';
   return Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
+}
+
+// ── generic tabs: read the whole tab, edit one cell, add a row ──
+function editTab_(name) {
+  if (EDIT_TABS.indexOf(name) < 0) throw new Error('tab not allowed: ' + name);
+  var sh = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sh) throw new Error('tab not found: ' + name);
+  return sh;
+}
+function readTab_(name) {
+  var sh = editTab_(name), r = sh.getLastRow(), c = sh.getLastColumn();
+  var values = r && c ? sh.getRange(1, 1, r, c).getDisplayValues() : [];
+  return {ok: true, tab: name, values: values, at: new Date().toISOString()};
+}
+function setCell_(name, row, col, value, expect) {
+  var sh = editTab_(name);
+  if (!(row >= 1) || !(col >= 1)) throw new Error('bad cell');
+  var cell = sh.getRange(row, col), now = cell.getDisplayValue();
+  // someone changed this cell since the dashboard loaded it: do not overwrite, send back what is there
+  if (expect !== undefined && expect !== null && String(expect) !== now) return {ok: false, conflict: true, current: now, error: 'changed in the sheet since you loaded it'};
+  var v = String(value == null ? '' : value);
+  cell.setValue(/^[=+\-@]/.test(v) ? "'" + v : v);
+  return {ok: true, value: cell.getDisplayValue()};
+}
+function appendRow_(name, values) {
+  var sh = editTab_(name);
+  var vals = (values || []).map(function (x) { var v = String(x == null ? '' : x); return /^[=+\-@]/.test(v) ? "'" + v : v; });
+  if (!vals.some(function (x) { return String(x).trim(); })) throw new Error('empty row');
+  sh.appendRow(vals);
+  return {ok: true, row: sh.getLastRow()};
 }
