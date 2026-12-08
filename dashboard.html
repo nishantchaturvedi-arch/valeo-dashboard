@@ -681,10 +681,31 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-
 .od-tbl tbody tr.od-click{cursor:pointer}
 .od-tbl .od-grp{border-left:1px solid var(--border)}
 .vs-tbl td{padding:3px 4px;vertical-align:top}
-.gs-tbl td{padding:2px 3px;vertical-align:top}.gs-tbl th{position:sticky;top:0;z-index:1;text-align:left;white-space:nowrap}
-.gs-tbl td.gs-rn{color:var(--text3);font-size:10px;text-align:right;padding-top:7px}
-.gs-tbl .vs-in{min-width:90px}.gs-tbl td:nth-child(2) .vs-in{min-width:170px;font-weight:600}.gs-tbl .gs-saving{background:rgba(245,158,11,.15)!important}.gs-tbl .gs-ok{background:rgba(34,197,94,.18)!important}.gs-tbl .gs-bad{background:rgba(248,81,73,.18)!important}
-.gs-tbl a.gs-link{font-size:10px;color:var(--accent);margin-left:4px}
+.gs-wrap{max-height:70vh;overflow:auto;border-top:1px solid var(--border)}
+.gs-tbl{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12.5px}
+.gs-tbl th{position:sticky;top:0;z-index:3;background:var(--bg3);color:var(--text2);font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+.gs-tbl th:hover{color:var(--text)}.gs-tbl th .gs-sort{opacity:.7;margin-left:4px}
+.gs-tbl td{padding:0;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:middle;background:var(--bg2)}
+.gs-tbl tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--bg2) 92%,var(--text) 8%)}
+.gs-tbl tbody tr:hover td{background:color-mix(in srgb,var(--bg2) 85%,var(--accent) 15%)}
+.gs-tbl .gs-c{padding:7px 10px;min-height:16px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+.gs-tbl .gs-c:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.gs-tbl .gs-rn{position:sticky;left:0;z-index:2;color:var(--text3);font-size:10px;text-align:right;padding:7px 6px;min-width:28px}
+.gs-tbl th.gs-rn{z-index:4;cursor:default}
+.gs-tbl .gs-first{position:sticky;left:34px;z-index:2;font-weight:700;min-width:180px}
+.gs-tbl th.gs-first{z-index:4}
+.gs-tbl .gs-empty{color:var(--text3)}
+.gs-tbl .gs-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.5}
+.gs-tbl .gs-pill.g{background:rgba(34,197,94,.16);color:#22c55e}.gs-tbl .gs-pill.r{background:rgba(248,81,73,.14);color:#f87171}
+.gs-tbl .gs-pill.a{background:rgba(245,158,11,.16);color:#f59e0b}.gs-tbl .gs-pill.b{background:rgba(47,129,247,.15);color:#60a5fa}.gs-tbl .gs-pill.n{background:var(--bg3);color:var(--text2)}
+.gs-tbl .gs-tag{display:inline-block;padding:1px 7px;border-radius:5px;border:1px solid var(--border);font-size:11.5px}
+.gs-tbl a.gs-link{color:var(--accent);font-weight:600;text-decoration:none}.gs-tbl a.gs-link:hover{text-decoration:underline}
+.gs-tbl td.gs-saving .gs-c{background:rgba(245,158,11,.18)}.gs-tbl td.gs-ok .gs-c{background:rgba(34,197,94,.2)}.gs-tbl td.gs-bad .gs-c{background:rgba(248,81,73,.2)}
+.gs-tbl .gs-ed{width:100%;min-width:140px;box-sizing:border-box;border:2px solid var(--accent);background:var(--bg);color:var(--text);font:inherit;padding:5px 8px;outline:none;border-radius:0}
+.gs-kpis{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.gs-kpi{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;cursor:pointer;min-width:92px}
+.gs-kpi b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.gs-kpi span{font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+.gs-kpi.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .vs-in{width:100%;box-sizing:border-box;background:transparent;border:1px solid transparent;border-radius:5px;color:inherit;font:inherit;font-size:12px;padding:4px 5px;resize:vertical;min-height:26px}
 .vs-in:hover{border-color:var(--border)}.vs-in:focus{border-color:var(--accent);background:var(--bg3);outline:none}
 select.vs-in{cursor:pointer}
@@ -11259,6 +11280,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   <input id="gs-q" class="tk-inp" type="text" placeholder="Search…" oninput="gsRender()" style="width:180px">
   <select id="gs-f1" class="tk-inp" onchange="gsRender()" style="display:none"></select>
   <select id="gs-f2" class="tk-inp" onchange="gsRender()" style="display:none"></select>
+  <select id="gs-f3" class="tk-inp" onchange="gsRender()" style="display:none"></select>
   <button class="tk-btn pri" onclick="gsAddOpen()" id="gs-add-btn">+ Add row</button>
   <button class="tk-btn" onclick="gsLoad(true)">↻ Refresh</button>
   <button class="tk-btn" id="gs-conn-btn" onclick="vsConnOpen()">🔗 Connect sheet</button>
@@ -11269,8 +11291,9 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   <div class="tk-card" id="gs-add" style="display:none"><div class="tk-card-h"><span>Add a row to <b id="gs-add-tab"></b></span><button class="tk-x" onclick="gsAddClose()">✕</button></div>
    <div id="gs-add-form" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;padding:12px"></div>
    <div style="display:flex;gap:8px;padding:0 12px 12px"><button class="tk-btn" onclick="gsAddClose()">Cancel</button><button class="tk-btn pri" id="gs-add-save" onclick="gsAddSave()">Add to sheet</button><span id="gs-add-msg" style="font-size:11px;align-self:center"></span></div></div>
-  <div class="tk-card"><div class="tk-card-h"><span id="gs-title">Sheet</span><span style="font-size:10px;font-weight:400;color:var(--text3)">Click a cell to edit · saved straight to the Google Sheet · refreshes every minute</span></div>
-   <div class="tk-scroll" style="max-height:72vh;overflow:auto"><table class="tk-tbl gs-tbl" id="gs-tbl"></table></div></div>
+  <div id="gs-kpis" class="gs-kpis"></div>
+  <div class="tk-card"><div class="tk-card-h"><span id="gs-title">Sheet</span><span style="font-size:10px;font-weight:400;color:var(--text3)">Click a cell to edit · Enter to save, Esc to cancel · click a column title to sort · refreshes every minute</span></div>
+   <div class="gs-wrap" id="gs-wrap"><table class="gs-tbl" id="gs-tbl"></table></div></div>
   <div style="font-size:11px;color:var(--text3);line-height:1.6;padding:2px 4px 16px">Live from the Google Sheet "Active Caregivers: Babysitting" through an n8n workflow (or the sheet's Apps Script web app). Edits and new rows are written to the sheet straight away. If someone changed the same cell in the sheet after you loaded it, the dashboard shows their value and does not overwrite it. Connect once: the connection is then used automatically on every admin login.</div>
  </div>
 </div>
@@ -26667,7 +26690,7 @@ function gsInit(){
   gsTabsHTML();
   if(!_gs.timer) _gs.timer = setInterval(function(){
     var pg = document.getElementById('page-cgsheet');
-    if(pg && pg.classList.contains('active') && !_gs.busy && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#gs-tbl, #gs-add'))) gsLoad(false);
+    if(pg && pg.classList.contains('active') && !_gs.busy && !_gs.editing && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#gs-tbl, #gs-add'))) gsLoad(false);
   }, 60000);
   gsLoad(!_gs.data[_gs.tab]);
 }
@@ -26675,7 +26698,7 @@ function gsTabsHTML(){
   var el = document.getElementById('gs-tabs'); if(!el) return;
   el.innerHTML = _gs.tabs.map(function(n){ return '<button class="' + (n === _gs.tab ? 'on' : '') + '" onclick="gsTab(\'' + n.replace(/'/g, "\\'") + '\')">' + tkEsc(n) + '</button>'; }).join('');
 }
-function gsTab(n){ _gs.tab = n; gsTabsHTML(); document.getElementById('gs-q').value = ''; ['gs-f1','gs-f2'].forEach(function(i){ document.getElementById(i).value = ''; }); gsAddClose(); if(_gs.data[n]) gsRender(); gsLoad(!_gs.data[n]); }
+function gsTab(n){ _gs.tab = n; gsTabsHTML(); document.getElementById('gs-q').value = ''; ['gs-f1','gs-f2','gs-f3'].forEach(function(i){ var e = document.getElementById(i); if(e) e.value = ''; }); _gs.sort = null; _gs.editing = null; gsAddClose(); if(_gs.data[n]) gsRender(); gsLoad(!_gs.data[n]); }
 function gsSt(txt){ var e = document.getElementById('gs-status'); if(e) e.textContent = txt; }
 async function gsLoad(show){
   if(!gsOn()) await vsCfgShared();
@@ -26703,23 +26726,61 @@ function gsShape(v){
   }
   return {h:h, cols:cols};
 }
+// columns the page recognises by name: status pills, filters, dropdown choices when editing
+function gsColRole(name){
+  var n = name.toLowerCase().trim();
+  if(/^current status/.test(n)) return 'cstatus';
+  if(/^status$/.test(n)) return 'status';
+  if(/^homecare/.test(n)) return 'homecare';
+  if(/^city$|^emirate/.test(n)) return 'city';
+  if(/^(certificate|bls|eid)$/.test(n)) return 'yesno';
+  return '';
+}
+function gsPillCls(v){
+  var s = String(v).toLowerCase();
+  if(/^active|^done|^yes|approved|completed/.test(s)) return 'g';
+  if(/churn|expired|cancel|^no$|left|resign/.test(s)) return 'r';
+  if(/vacation|leave|pending|yet to|waiting|process/.test(s)) return 'a';
+  if(/^exclusive/.test(s)) return 'b';
+  return 'n';
+}
+function gsCellHTML(val, role){
+  var v = String(val == null ? '' : val).trim();
+  if(!v) return '<span class="gs-empty">—</span>';
+  if(/^https?:\/\//i.test(v)) return '<a class="gs-link" href="' + tkEsc(v) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open ↗</a>';
+  if(role === 'cstatus' || role === 'status' || role === 'yesno') return '<span class="gs-pill ' + gsPillCls(v) + '">' + tkEsc(v) + '</span>';
+  if(role === 'homecare' || role === 'city') return '<span class="gs-tag">' + tkEsc(v) + '</span>';
+  return tkEsc(v);
+}
 function gsFilters(sh, v){
-  var pick = function(re){ return sh.cols.find(function(x){ return re.test(x.name); }); };
-  var f1 = pick(/^homecare/i), f2 = pick(/^current status/i) || pick(/^status/i);
-  [['gs-f1', f1, 'All homecares'], ['gs-f2', f2, 'Any status']].forEach(function(z){
-    var el = document.getElementById(z[0]), col = z[1];
+  var pick = function(role){ return sh.cols.find(function(x){ return gsColRole(x.name) === role; }); };
+  [['gs-f1', pick('homecare'), 'All homecares'], ['gs-f2', pick('cstatus') || pick('status'), 'Any status'], ['gs-f3', pick('city'), 'All cities']].forEach(function(z){
+    var el = document.getElementById(z[0]), col = z[1]; if(!el) return;
     if(!col){ el.style.display = 'none'; el.dataset.c = ''; return; }
     var cur = el.value, vals = [...new Set(v.slice(sh.h + 1).map(function(r){ return String(r[col.c]||'').trim(); }).filter(Boolean))].sort(function(a,b){ return a.toLowerCase().localeCompare(b.toLowerCase()); });
     el.innerHTML = '<option value="">' + z[2] + '</option>' + vals.map(function(x){ return '<option' + (x === cur ? ' selected' : '') + '>' + tkEsc(x) + '</option>'; }).join('');
     el.style.display = ''; el.dataset.c = col.c;
   });
+  return {status: pick('cstatus') || pick('status')};
 }
+function gsKpis(sh, v, stCol){
+  var el = document.getElementById('gs-kpis'); if(!el) return;
+  if(!stCol){ el.innerHTML = ''; return; }
+  var cnt = {}, all = 0;
+  v.slice(sh.h + 1).forEach(function(r){ if(!r.some(function(x){ return String(x).trim(); })) return; all++; var s = String(r[stCol.c]||'').trim() || '(blank)'; cnt[s] = (cnt[s]||0) + 1; });
+  var cur = document.getElementById('gs-f2').value;
+  el.innerHTML = '<div class="gs-kpi' + (cur ? '' : ' on') + '" onclick="gsPickStatus(\'\')"><b>' + all + '</b><span>All</span></div>'
+    + Object.keys(cnt).sort(function(a,b){ return cnt[b] - cnt[a]; }).map(function(s){
+        return '<div class="gs-kpi' + (cur === s ? ' on' : '') + '" onclick="gsPickStatus(\'' + s.replace(/\\/g,'\\\\').replace(/'/g, "\\'") + '\')"><b>' + cnt[s] + '</b><span>' + tkEsc(s) + '</span></div>'; }).join('');
+}
+function gsPickStatus(s){ var el = document.getElementById('gs-f2'); if(el){ el.value = s === '(blank)' ? '' : s; gsRender(); } }
+function gsSort(c){ _gs.sort = _gs.sort && _gs.sort.c === c ? (_gs.sort.dir === 1 ? {c:c, dir:-1} : null) : {c:c, dir:1}; gsRender(); }
 function gsRender(){
   var v = _gs.data[_gs.tab] || [], tb = document.getElementById('gs-tbl'); if(!tb) return;
-  if(tb.contains(document.activeElement)) return;   // do not redraw under someone typing
-  var sh = gsShape(v); gsFilters(sh, v);
+  if(_gs.editing) return;   // do not redraw under someone typing
+  var sh = gsShape(v), fx = gsFilters(sh, v); gsKpis(sh, v, fx.status);
   var q = (document.getElementById('gs-q').value||'').toLowerCase().trim();
-  var f = ['gs-f1','gs-f2'].map(function(i){ var el = document.getElementById(i); return el.dataset.c !== '' && el.value ? {c:+el.dataset.c, v:el.value} : null; }).filter(Boolean);
+  var f = ['gs-f1','gs-f2','gs-f3'].map(function(i){ var el = document.getElementById(i); return el && el.dataset.c !== '' && el.value ? {c:+el.dataset.c, v:el.value} : null; }).filter(Boolean);
   var rows = [];
   for(var i = sh.h + 1; i < v.length; i++){
     var r = v[i]||[];
@@ -26728,28 +26789,66 @@ function gsRender(){
     if(f.some(function(z){ return String(r[z.c]||'').trim() !== z.v; })) continue;
     rows.push(i);
   }
-  document.getElementById('gs-title').textContent = _gs.tab + ' · ' + rows.length + ' rows';
-  tb.innerHTML = '<thead><tr><th>#</th>' + sh.cols.map(function(x){ return '<th>' + tkEsc(x.name) + '</th>'; }).join('') + '</tr></thead><tbody>'
+  if(_gs.sort){ var sc = _gs.sort.c, dir = _gs.sort.dir;
+    rows.sort(function(a,b){ var x = String((v[a]||[])[sc]||'').trim(), y = String((v[b]||[])[sc]||'').trim();
+      if(!x !== !y) return x ? -1 : 1; var nx = parseFloat(x), ny = parseFloat(y);
+      return (!isNaN(nx) && !isNaN(ny) && /^[\d.\s-]+$/.test(x + y) ? nx - ny : x.toLowerCase().localeCompare(y.toLowerCase())) * dir; }); }
+  var total = v.slice(sh.h + 1).filter(function(r){ return (r||[]).some(function(x){ return String(x).trim(); }); }).length;
+  document.getElementById('gs-title').textContent = _gs.tab + ' · ' + (rows.length === total ? total + ' rows' : rows.length + ' of ' + total + ' rows');
+  var firstC = sh.cols.length ? sh.cols[0].c : -1;
+  tb.innerHTML = '<thead><tr><th class="gs-rn">#</th>' + sh.cols.map(function(x){
+      var s = _gs.sort && _gs.sort.c === x.c ? (_gs.sort.dir === 1 ? '▲' : '▼') : '';
+      return '<th' + (x.c === firstC ? ' class="gs-first"' : '') + ' onclick="gsSort(' + x.c + ')">' + tkEsc(x.name) + (s ? '<span class="gs-sort">' + s + '</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
     + rows.map(function(i){ var r = v[i]||[];
         return '<tr><td class="gs-rn">' + (i + 1) + '</td>' + sh.cols.map(function(x){
-          var val = String(r[x.c] == null ? '' : r[x.c]);
-          return '<td><textarea class="vs-in" rows="1" data-r="' + (i + 1) + '" data-c="' + (x.c + 1) + '" onchange="gsEdit(this)">' + tkEsc(val) + '</textarea>'
-            + (/^https?:\/\//.test(val) ? '<a class="gs-link" href="' + tkEsc(val) + '" target="_blank" rel="noopener">open</a>' : '') + '</td>';
+          var val = r[x.c];
+          return '<td' + (x.c === firstC ? ' class="gs-first"' : '') + ' data-r="' + (i + 1) + '" data-c="' + (x.c + 1) + '"><div class="gs-c" title="' + tkEsc(String(val||'')) + '" onclick="gsStartEdit(this.parentNode)">' + gsCellHTML(val, gsColRole(x.name)) + '</div></td>';
         }).join('') + '</tr>'; }).join('')
     + (rows.length ? '' : '<tr><td class="tk-empty" colspan="' + (sh.cols.length + 1) + '">No rows match.</td></tr>') + '</tbody>';
 }
-async function gsEdit(el){
-  var row = +el.dataset.r, col = +el.dataset.c, tab = _gs.tab, v = _gs.data[tab] || [], old = String(((v[row-1]||[])[col-1]) == null ? '' : v[row-1][col-1]), val = el.value;
-  if(val === old) return;
-  el.classList.remove('gs-ok','gs-bad'); el.classList.add('gs-saving'); _gs.busy++;
+// inline editor: a dropdown for status / homecare / city / yes-no columns, a text box for the rest
+function gsStartEdit(td){
+  if(_gs.editing) return;
+  var row = +td.dataset.r, col = +td.dataset.c, v = _gs.data[_gs.tab] || [], old = String(((v[row-1]||[])[col-1]) == null ? '' : v[row-1][col-1]);
+  var sh = gsShape(v), cx = sh.cols.find(function(x){ return x.c === col - 1; }), role = cx ? gsColRole(cx.name) : '';
+  var ed;
+  if(role){
+    var opts = [...new Set(v.slice(sh.h + 1).map(function(r){ return String((r||[])[col-1]||'').trim(); }).filter(Boolean))];
+    if(role === 'yesno') opts = ['Yes','No'].concat(opts);
+    opts = [...new Set(opts)].sort(function(a,b){ return a.toLowerCase().localeCompare(b.toLowerCase()); });
+    ed = document.createElement('select'); ed.className = 'gs-ed';
+    ed.innerHTML = '<option value=""></option>' + opts.map(function(o){ return '<option' + (o === old.trim() ? ' selected' : '') + '>' + tkEsc(o) + '</option>'; }).join('') + '<option value="__other">Other…</option>';
+    ed.onchange = function(){ if(ed.value === '__other'){ var o = prompt('New value:', old); if(o == null){ gsEndEdit(td, old, null); return; } gsEndEdit(td, old, o); } else gsEndEdit(td, old, ed.value); };
+    ed.onblur = function(){ setTimeout(function(){ if(_gs.editing === td) gsEndEdit(td, old, null); }, 150); };
+  } else {
+    ed = document.createElement('input'); ed.className = 'gs-ed'; ed.value = old;
+    ed.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); gsEndEdit(td, old, ed.value); } else if(e.key === 'Escape'){ gsEndEdit(td, old, null); } };
+    ed.onblur = function(){ if(_gs.editing === td) gsEndEdit(td, old, ed.value); };
+  }
+  ed.addEventListener('keydown', function(e){ if(e.key === 'Escape') gsEndEdit(td, old, null); });
+  _gs.editing = td; td.innerHTML = ''; td.appendChild(ed); ed.focus(); if(ed.select) ed.select();
+}
+function gsEndEdit(td, old, val){
+  if(_gs.editing !== td) return;
+  _gs.editing = null;
+  var row = +td.dataset.r, col = +td.dataset.c, v = _gs.data[_gs.tab] || [], sh = gsShape(v), cx = sh.cols.find(function(x){ return x.c === col - 1; }), role = cx ? gsColRole(cx.name) : '';
+  var show = function(x){ td.innerHTML = '<div class="gs-c" title="' + tkEsc(String(x||'')) + '" onclick="gsStartEdit(this.parentNode)">' + gsCellHTML(x, role) + '</div>'; };
+  if(val == null || val === old){ show(old); return; }
+  show(val); gsSave(td, row, col, old, val, show);
+}
+async function gsSave(td, row, col, old, val, show){
+  var tab = _gs.tab, v = _gs.data[tab] || [];
+  td.classList.remove('gs-ok','gs-bad'); td.classList.add('gs-saving'); _gs.busy++;
   try{
     var j = await gsApi('set', {tab:tab, row:row, col:col, value:val, expect:old});
-    (v[row-1] = v[row-1] || [])[col-1] = j.value; el.value = j.value; el.classList.remove('gs-saving'); el.classList.add('gs-ok'); gsSt('✓ Saved row ' + row);
-    setTimeout(function(){ el.classList.remove('gs-ok'); }, 1500);
+    (v[row-1] = v[row-1] || [])[col-1] = j.value; show(j.value);
+    td.classList.remove('gs-saving'); td.classList.add('gs-ok'); gsSt('✓ Saved row ' + row);
+    setTimeout(function(){ td.classList.remove('gs-ok'); }, 1500);
   }catch(e){
-    el.classList.remove('gs-saving'); el.classList.add('gs-bad');
+    td.classList.remove('gs-saving'); td.classList.add('gs-bad');
     var m = e && e.message || String(e);
-    if(e && e.current !== undefined){ (v[row-1] = v[row-1] || [])[col-1] = e.current; el.value = e.current; m = 'Someone changed this cell in the sheet. It now shows their value; edit again if needed.'; }
+    if(e && e.current !== undefined){ (v[row-1] = v[row-1] || [])[col-1] = e.current; show(e.current); m = 'Someone changed this cell in the sheet. It now shows their value; edit again if needed.'; }
+    else show(old);
     gsSt('⚠ ' + m);
   }
   _gs.busy--;
