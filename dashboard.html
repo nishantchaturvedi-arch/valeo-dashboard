@@ -798,6 +798,10 @@ select.vs-in{cursor:pointer}
 .rd-cl{font-weight:700;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .rd-tm{font-size:8px;opacity:.85;}
 .rd-od{font-size:8px;opacity:.65;}
+.rd-nt{font-size:8px;line-height:1.25;margin-top:2px;padding:1px 3px;border-radius:3px;background:rgba(255,255,255,.28);color:inherit;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.on-box{grid-column:1/-1;border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--bg3)}
+.on-box textarea{width:100%;box-sizing:border-box;min-height:46px;resize:vertical;background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);font:inherit;font-size:12px;padding:6px}
+.on-box .on-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:11px;color:var(--text2)}
 .bs-in{background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:Inter,sans-serif;font-size:12px;padding:6px 10px;border-radius:6px;outline:none;}
 .bs-wrap{overflow:auto;max-height:calc(100vh - 330px);border:1px solid var(--border);border-radius:8px;}
 .bs-empty{padding:40px;text-align:center;color:var(--text2);}
@@ -10160,6 +10164,18 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <div class="ov-type-btn manual selected" onclick="selectOvType(&#39;manual&#39;,this)" style="grid-column:1/-1">➕ Add Manual Booking</div>
  <div id="ov-loc-btn" class="ov-ticket-btn ov-loc-btn" onclick="ovOpenLocation()" style="grid-column:1/-1">📍 Client location</div>
  <div id="ov-ticket-btn" class="ov-ticket-btn" onclick="ovRaiseTicket()" style="grid-column:1/-1">🎫 Open a ticket for this booking</div>
+ <div id="on-box" class="on-box" style="display:none">
+  <div style="font-size:12px;font-weight:700;margin-bottom:4px">📝 Order note <span style="font-weight:400;color:var(--text3)">· shown on the roster without opening the order</span></div>
+  <textarea id="on-text" maxlength="200" placeholder="e.g. Trial order, Key with security, Twins, Allergic to nuts…"></textarea>
+  <div class="on-row">
+   <label><input type="radio" name="on-scope" id="on-scope-all" value="all" checked> Whole order</label>
+   <label><input type="radio" name="on-scope" id="on-scope-day" value="day"> This day only</label>
+   <span style="flex:1"></span>
+   <button type="button" class="tk-btn" onclick="onDelete()" id="on-del" style="display:none">Remove</button>
+   <button type="button" class="tk-btn pri" onclick="onSave()">Save note</button>
+  </div>
+  <div id="on-meta" style="font-size:10px;color:var(--text3);margin-top:4px"></div>
+ </div>
  </div>
  <!-- Manual booking fields - shown only when manual selected -->
  <div id="ov-manual-fields" style="display: block; margin-bottom: 10px;">
@@ -12296,6 +12312,7 @@ async function loadData(force=false){
     if(_mzPg&&_mzPg.classList.contains('active'))switchToMumz();
     populateCGHCFilter();
     if(typeof exLoad==='function'){ if(!_ex.loaded) exLoad(); else exMigrate(); }
+    if(typeof onLoad==='function' && !_onLoaded && !window._onStarted){ window._onStarted = true; onLoad(); }
     // pages opened before the orders arrived: draw them now
     try{
       var _act = function(id){ var e = document.getElementById(id); return e && e.classList.contains('active'); };
@@ -12661,6 +12678,7 @@ function openEvModal(safe){
       <div class="modal-field"><div class="modal-label">Package</div><div class="modal-value">${ev.package_type||'—'}</div></div>
       <div class="modal-field"><div class="modal-label">Location</div><div class="modal-value">${ev.location||'—'}</div></div>
       <div class="modal-field"><div class="modal-label">Homecare</div><div class="modal-value">${ev.homecare||'—'}</div></div>
+      ${orderNoteFor(ev)?'<div class="modal-field"><div class="modal-label">Note</div><div class="modal-value" style="font-weight:600">📝 '+tkEsc(orderNoteFor(ev))+'</div></div>':''}
       `;
     // Add Override button to event modal
     var ovBtn=document.createElement('button');
@@ -16065,6 +16083,65 @@ async function qtSave(){
 // Everyone else (and HC on empty / week-off days): the usual day editor.
 // Every login that can click the roster gets the same booking popup
 // (leave / overrides, 📍 client location, 🎫 open a ticket).
+// ── Order notes: a short note on an order (or one day of it), shown on the roster cell ──
+// valeo_order_notes/{key}: key 'o_<Cart_Order_ID>' = whole order, 'c_<Child_Order_ID>' = that day only
+var _orderNotes = {}, _onLoaded = false;
+try{ _orderNotes = JSON.parse(localStorage.getItem(ckey('valeo_order_notes_v1'))||'{}') || {}; }catch(e){}
+function orderNoteFor(r){
+  if(!r || (_session && _session.role === 'client')) return '';
+  var c = r.child_order_id && _orderNotes['c_' + r.child_order_id], o = r.order_id && _orderNotes['o_' + r.order_id];
+  return (c && c.note) || (o && o.note) || '';
+}
+async function onLoad(){
+  try{
+    if(!_db) await initFirebase(); if(!_db) return;
+    _db.collection('valeo_order_notes').onSnapshot(function(s){
+      var m = {}; s.forEach(function(d){ var v = d.data()||{}; if(v.note) m[d.id] = v; });
+      _orderNotes = m; _onLoaded = true;
+      try{ localStorage.setItem(ckey('valeo_order_notes_v1'), JSON.stringify(m)); }catch(e){}
+      var rp = document.getElementById('page-roster'); if(rp && rp.classList.contains('active') && typeof renderRoster === 'function') renderRoster();
+    }, function(e){ console.warn('[notes]', e); });
+  }catch(e){ console.warn('[notes] load', e); }
+}
+function onOrderFor(cg, date, orderId){
+  var list = (allData||[]).concat(rawData||[]).filter(function(r){ return r.caregiver === cg && r.date === date && (r.order_id || r.child_order_id); });
+  return (orderId && list.find(function(r){ return r.child_order_id === orderId || r.order_id === orderId; })) || list[0] || null;
+}
+function onFillBox(cg, date, orderId){
+  var box = document.getElementById('on-box'); if(!box) return;
+  var r = onOrderFor(cg, date, orderId);
+  if(!r || (_session && _session.role === 'client')){ box.style.display = 'none'; window._onRec = null; return; }
+  window._onRec = r; box.style.display = '';
+  var c = r.child_order_id && _orderNotes['c_' + r.child_order_id], o = r.order_id && _orderNotes['o_' + r.order_id], cur = c || o;
+  document.getElementById('on-text').value = cur ? cur.note : '';
+  document.getElementById(c ? 'on-scope-day' : 'on-scope-all').checked = true;
+  document.getElementById('on-del').style.display = cur ? '' : 'none';
+  document.getElementById('on-meta').textContent = cur ? 'Order #' + (r.order_id||r.child_order_id) + ' · last edited by ' + (cur.by||'—') + (cur.at ? ' on ' + String(cur.at).slice(0,16).replace('T',' ') : '') : 'Order #' + (r.order_id||r.child_order_id) + (r.client_name ? ' · ' + r.client_name : '');
+}
+async function onSave(){
+  var r = window._onRec; if(!r) return;
+  var note = document.getElementById('on-text').value.trim(), day = document.getElementById('on-scope-day').checked;
+  if(day && !r.child_order_id){ alert('This booking has no day-level order number, so the note is saved for the whole order.'); day = false; }
+  var key = day ? 'c_' + r.child_order_id : 'o_' + r.order_id, other = day ? (r.order_id && 'o_' + r.order_id) : (r.child_order_id && 'c_' + r.child_order_id);
+  if(!note){ return onDelete(); }
+  var v = {note:note.slice(0,200), order_id:r.order_id||'', child_order_id:day ? r.child_order_id : '', client:r.client_name||'', by:(_session && _session.username)||'', at:new Date().toISOString()};
+  _orderNotes[key] = v;
+  try{
+    if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
+    await _db.collection('valeo_order_notes').doc(key).set(v);
+    // a day note replaces nothing; a whole-order note clears an older day note on the same day so the new one shows
+    if(!day && other && _orderNotes[other]){ delete _orderNotes[other]; await _db.collection('valeo_order_notes').doc(other).delete(); }
+  }catch(e){ alert('Could not save the note: ' + (e && e.message || e)); return; }
+  onFillBox(ovCG, ovDate, window._ovOrderId); if(typeof renderRoster === 'function') renderRoster();
+}
+async function onDelete(){
+  var r = window._onRec; if(!r) return;
+  var keys = [r.child_order_id && 'c_' + r.child_order_id, document.getElementById('on-scope-all').checked && r.order_id && 'o_' + r.order_id].filter(Boolean);
+  try{ if(!_db) await initFirebase();
+    for(var i = 0; i < keys.length; i++){ if(_orderNotes[keys[i]]){ delete _orderNotes[keys[i]]; await _db.collection('valeo_order_notes').doc(keys[i]).delete(); } }
+  }catch(e){ alert('Could not remove the note: ' + (e && e.message || e)); return; }
+  onFillBox(ovCG, ovDate, window._ovOrderId); if(typeof renderRoster === 'function') renderRoster();
+}
 function rosterCellClick(cg, ds, ev){
   var _bk = ev && ev.target && ev.target.closest ? ev.target.closest('[data-oid]') : null;
   openOvModal(cg, ds, _bk ? _bk.getAttribute('data-oid') : undefined);
@@ -18887,6 +18964,7 @@ function openOvModal(cg,date,orderId){
     orderId = _existing ? (_existing.child_order_id||_existing.order_id||null) : null;
   }
   window._ovOrderId=orderId||null; // track which specific order is being overridden
+  try{ onFillBox(cg,date,orderId); }catch(_e){}
   document.getElementById('ov-note').value='';document.getElementById('ov-manual-fields').style.display='none';
   document.getElementById('ov-client').value='';document.getElementById('ov-time-start').value='';document.getElementById('ov-time-end').value='';
   document.querySelectorAll('.ov-type-btn').forEach(function(b){b.classList.remove('selected');});
@@ -20321,7 +20399,9 @@ function renderRoster(){
           }
           var t3=ev.time_start&&ev.time_end?ev.time_start+'-'+ev.time_end:(ev.time_start||'');
           var oid=ev.child_order_id||ev.order_id||'';
-          inner=_bks.length>1?rosterBookingsHTML(_bks,false):'<div class="rd-in">'+(cl2?'<div class="rd-cl">'+cl2+'</div>':'')+(t3?'<div class="rd-tm">'+t3+'</div>':'')+(oid?'<div class="rd-od">#'+oid+'</div>':'')+'</div>';
+          var _nt1=orderNoteFor(ev);
+          if(_nt1) tip+='\nNote: '+_nt1;
+          inner=_bks.length>1?rosterBookingsHTML(_bks,false):'<div class="rd-in">'+(cl2?'<div class="rd-cl">'+cl2+'</div>':'')+(t3?'<div class="rd-tm">'+t3+'</div>':'')+(oid?'<div class="rd-od">#'+oid+'</div>':'')+(_nt1?'<div class="rd-nt">📝 '+tkEsc(_nt1)+'</div>':'')+'</div>';
         }
         var safeN=cgName.replace(/'/g,"&#39;").replace(/"/g,'&quot;');
         var tipS=String(tip).replace(/"/g,'&quot;');
@@ -22717,6 +22797,7 @@ function rosterBookingsHTML(list, showOid){
       + (cl?'<div class="rd-cl">'+cl+'</div>':'')
       + (t?'<div class="rd-tm">'+t+'</div>':'')
       + (id&&(showOid||!multi)?'<div class="rd-od">#'+id+'</div>':'')
+      + (orderNoteFor(b)?'<div class="rd-nt">📝 '+tkEsc(orderNoteFor(b))+'</div>':'')
       + '</div>';
   });
   return h + '</div>';
