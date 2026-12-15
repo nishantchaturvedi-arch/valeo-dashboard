@@ -10165,7 +10165,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <select id="dy-f-hc" onchange="dyRender()" class="bs-in"></select>
  <select id="dy-f-city" onchange="dyRender()" class="bs-in"></select>
  <select id="dy-f-type" onchange="dyRender()" class="bs-in">
-  <option value="">All orders</option><option value="mumz">🛍️ Mumzworld (incl. B2B)</option><option value="own">Own orders</option><option value="pending">⏳ Awaiting nurse</option>
+  <option value="">All orders</option><option value="mumz">🛍️ Mumzworld (incl. B2B)</option><option value="own">Valeo orders</option><option value="pending">⏳ Awaiting nurse</option>
  </select>
  <select id="dy-f-slot" onchange="dyRender()" class="bs-in">
   <option value="">All day</option><option value="m">🌅 Morning (before 12)</option><option value="a">☀️ Afternoon (12–5)</option><option value="e">🌆 Evening (5–9)</option><option value="n">🌙 Night (9 PM +)</option>
@@ -15064,6 +15064,7 @@ function dyRender(refill){
     + card(pend.length, 'Awaiting nurse', pend.length ? '#d29922' : '')
     + card(cgs, 'Caregivers working')
     + card(Math.round(hrs/60), 'Hours booked (nurse assigned)')
+    + card(allOrd.filter(function(r){ return r.kind !== 'mumz'; }).length, 'Valeo orders', '#2f81f7')
     + card(allOrd.filter(function(r){ return r.kind === 'mumz'; }).length, 'Mumzworld / B2B', '#ff2d95')
     + (isToday ? card(inProg, 'In progress now', '#3fb950') : '')
     + (function(){ var b = dyBusyFor(_dy.date); return b.length ? '<div class="tk-kpi" style="cursor:help" title="' + tkEsc(b.map(function(x){ return x.cg + ' (' + x.hc + ')'; }).join(', ')) + '"><div class="tk-kpi-v" style="color:#94a3b8">' + b.length + '</div><div class="tk-kpi-l">🏠 Busy with HC client</div></div>' : ''; })()
@@ -15119,7 +15120,7 @@ function dyExportCSV(){
   var csv = [head.join(',')].concat(rows.map(function(r){
     var L = (!r.manual && typeof locFor === 'function') ? locFor(r.src) : null;
     return [_dy.date, r.start, r.end, dyDur(r.start, r.end), r.client, r.cg, r.hc, r.pkg, r.city, r.oid,
-            r.pending ? 'Awaiting nurse' : r.kind === 'mumz' ? 'Mumzworld / B2B' : r.manual ? 'Manual' : 'Own', r.pending ? (r.status || 'Awaiting nurse') : (r.off || 'Booked'), L ? locOneLine(L) : ''].map(q).join(',');
+            r.pending ? 'Awaiting nurse' : r.kind === 'mumz' ? 'Mumzworld / B2B' : r.manual ? 'Manual' : 'Valeo', r.pending ? (r.status || 'Awaiting nurse') : (r.off || 'Booked'), L ? locOneLine(L) : ''].map(q).join(',');
   })).join('\r\n');
   var a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'}));
@@ -15151,12 +15152,18 @@ function shRender(){
   var rows = dyCollect(ds).filter(function(r){ return !r.off; });
   var hcs = hc ? [hc] : [...new Set(rows.map(function(r){ return r.hc; }).filter(Boolean))].sort();
   var dLbl = new Date(ds + 'T00:00:00').toLocaleDateString([], {weekday:'short', day:'numeric', month:'short'});
+  var line = function(r){
+    return '• ' + (r.start ? r.start + (r.end ? '–' + r.end : '') : 'Time TBC') + ' · ' + (r.pending ? '⏳ Nurse to be assigned' : r.cg) + ' → ' + (r.client || 'Client') + (r.city ? ' (' + r.city + ')' : '') + (r.oid ? ' #' + r.oid : '');
+  };
+  // each homecare's orders split into Valeo (own) and Mumzworld orders
   var blocks = hcs.map(function(h){
     var mine = rows.filter(function(r){ return tkHCMatch(r.hc, h); });
-    var lines = mine.map(function(r){
-      return '• ' + (r.start ? r.start + (r.end ? '–' + r.end : '') : 'Time TBC') + ' · ' + (r.pending ? '⏳ Nurse to be assigned' : r.cg) + ' → ' + (r.client || 'Client') + (r.city ? ' (' + r.city + ')' : '') + (r.oid ? ' #' + r.oid : '');
-    });
-    return '📋 *' + h + '* — orders for ' + dLbl + ' (' + mine.length + ')\n' + (lines.join('\n') || '• No bookings');
+    var mz = mine.filter(function(r){ return r.kind === 'mumz'; }), va = mine.filter(function(r){ return r.kind !== 'mumz'; });
+    var out = '📋 *' + h + '* — orders for ' + dLbl + ' (' + mine.length + ': Valeo ' + va.length + ', Mumzworld ' + mz.length + ')';
+    if(!mine.length) return out + '\n• No bookings';
+    if(va.length) out += '\n\n*Valeo orders (' + va.length + ')*\n' + va.map(line).join('\n');
+    if(mz.length) out += '\n\n*Mumzworld orders (' + mz.length + ')*\n' + mz.map(line).join('\n');
+    return out;
   });
   var msg = (blocks.join('\n\n') || '📋 No bookings on ' + dLbl)
     + '\n\nFull list, times & locations (log in with your homecare account):\n' + link
