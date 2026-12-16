@@ -682,6 +682,19 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-
 .od-tbl .od-grp{border-left:1px solid var(--border)}
 .vs-tbl td{padding:3px 4px;vertical-align:top}
 .gs-wrap{max-height:70vh;overflow:auto;border-top:1px solid var(--border)}
+.fb-type{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.fb-type button{padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);font-weight:700;cursor:pointer;font-size:13px}
+.fb-type button.on.c{background:rgba(248,81,73,.14);border-color:#f85149;color:#f85149}.fb-type button.on.a{background:rgba(63,185,80,.14);border-color:#3fb950;color:#3fb950}
+.fb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fb-grid label{display:grid;gap:4px;font-size:12px;color:var(--text2)}.fb-grid .tk-inp{width:100%;box-sizing:border-box}
+@media (max-width:560px){.fb-grid{grid-template-columns:1fr}}
+.fb-tbl td{vertical-align:top}.fb-tbl td.fb-txt{max-width:420px;white-space:normal;line-height:1.5}
+.fb-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.fb-pill.c{background:rgba(248,81,73,.14);color:#f85149}.fb-pill.a{background:rgba(63,185,80,.15);color:#3fb950}
+.fb-pill.minor{background:rgba(245,158,11,.15);color:#f59e0b}.fb-pill.major{background:rgba(248,81,73,.14);color:#f87171}.fb-pill.critical{background:#f85149;color:#fff}
+.fb-grade{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;font-weight:800;font-size:14px}
+.fb-grade.A{background:rgba(63,185,80,.18);color:#3fb950}.fb-grade.B{background:rgba(47,129,247,.16);color:#2f81f7}.fb-grade.C{background:rgba(245,158,11,.18);color:#f59e0b}.fb-grade.D{background:rgba(248,81,73,.18);color:#f85149}
+.fb-bar{height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;min-width:80px}.fb-bar span{display:block;height:100%}
+.fb-note{font-size:11.5px;color:var(--text2);max-width:320px;white-space:normal}
 .gs-tbl{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12.5px}
 .gs-tbl th{position:sticky;top:0;z-index:3;background:var(--bg3);color:var(--text2);font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
 .gs-tbl th:hover{color:var(--text)}.gs-tbl th .gs-sort{opacity:.7;margin-left:4px}
@@ -1142,6 +1155,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <button class="main-tab" onclick="switchTab(&#39;exclusive&#39;)">👑 Exclusive CGs</button>
  <button class="main-tab vs-tab" onclick="switchTab(&#39;visa&#39;)">🛂 Shifa Visa Status</button>
  <button class="main-tab" onclick="switchTab(&#39;cgsheet&#39;)">📗 Caregiver Sheet</button>
+ <button class="main-tab" onclick="switchTab(&#39;feedback&#39;)">⭐ Caregiver Feedback</button>
  <button class="main-tab" onclick="switchTab(&#39;customers&#39;)">👥 Customer Insights</button>
  <button class="main-tab" onclick="switchTab(&#39;openorders&#39;)">⏰ Open Orders</button>
  <button class="main-tab" onclick="switchTab(&#39;unassigned&#39;)">🚨 Unassigned Orders</button>
@@ -11273,6 +11287,57 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   </div>
  </div>
 </div>
+<div class="page" id="page-feedback">
+ <div class="tk-bar">
+  <div style="font-size:15px;font-weight:700">⭐ Caregiver Feedback</div>
+  <div class="cu-seg" id="fb-views"><button class="on" onclick="fbView('log')">Feedback log</button><button onclick="fbView('cg')">Caregiver scorecard</button><button onclick="fbView('hc')" id="fb-v-hc">Homecare scorecard</button></div>
+  <select id="fb-f-hc" class="tk-inp" onchange="fbFillCGFilter();fbRender()"></select>
+  <select id="fb-f-cg" class="tk-inp" onchange="fbRender()"></select>
+  <select id="fb-f-type" class="tk-inp" onchange="fbRender()"><option value="">Complaints and applause</option><option value="complaint">👎 Complaints</option><option value="applause">👏 Applause</option></select>
+  <select id="fb-f-period" class="tk-inp" onchange="fbRender()"><option value="all">All time</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option><option value="month">This month</option></select>
+  <input id="fb-q" class="tk-inp" type="text" placeholder="Search feedback, client, order #…" oninput="fbRender()" style="width:200px">
+  <button class="tk-btn pri" id="fb-add-btn" onclick="fbOpen()">+ Add feedback</button>
+  <button class="tk-btn" onclick="fbExport()">⬇ Excel</button>
+ </div>
+ <div class="tk-kpis" id="fb-kpis"></div>
+ <div class="tk-page">
+  <div id="fb-warn"></div>
+  <div class="tk-card"><div class="tk-card-h"><span id="fb-title">Feedback</span><span id="fb-sub" style="font-size:10px;font-weight:400;color:var(--text3)"></span></div>
+   <div class="tk-scroll" style="max-height:none;overflow-x:auto"><table class="tk-tbl fb-tbl" id="fb-tbl"></table></div></div>
+  <div style="font-size:11px;color:var(--text3);line-height:1.7;padding:2px 4px 16px" id="fb-foot">
+   <b style="color:var(--text2)">How the score works.</b> Every caregiver starts at 70. Each applause adds 6. Each complaint takes off 5 (minor), 12 (major) or 25 (critical). The score stays between 0 and 100.
+   Grades: <b>A</b> 85+ excellent · <b>B</b> 70–84 good · <b>C</b> 50–69 needs improvement · <b>D</b> below 50 at risk. A homecare's score is the average of its caregivers' scores in the period.
+   Homecare logins see only their own caregivers' feedback and scores, and cannot add or edit.</div>
+ </div>
+</div>
+<div class="tk-modal" id="fb-modal" onclick="if(event.target===this)fbClose()">
+ <div class="tk-modal-box" style="max-width:560px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-size:15px;font-weight:700" id="fb-m-title">Add feedback</div><button class="tk-x" style="font-size:20px" onclick="fbClose()">✕</button></div>
+  <div class="fb-type"><button type="button" id="fb-t-complaint" onclick="fbSetType('complaint')">👎 Complaint</button><button type="button" id="fb-t-applause" onclick="fbSetType('applause')">👏 Applause</button></div>
+  <div class="fb-grid">
+   <label>Homecare<select id="fb-hc" class="tk-inp" onchange="fbFillCGs()"></select></label>
+   <label>Caregiver<select id="fb-cg" class="tk-inp" onchange="fbCGOther()"></select></label>
+   <label id="fb-cg-other-wrap" style="display:none">Caregiver name (not on the list)<input id="fb-cg-other" class="tk-inp" type="text" placeholder="Full name"></label>
+   <label>Date<input id="fb-date" class="tk-inp" type="date"></label>
+   <label>Category<select id="fb-cat" class="tk-inp"><option>Care quality</option><option>Punctuality</option><option>Communication</option><option>Attitude and behaviour</option><option>Hygiene and safety</option><option>Professionalism</option><option>Engagement with the child</option><option>Other</option></select></label>
+   <label id="fb-sev-wrap">Severity<select id="fb-sev" class="tk-inp"><option value="minor">Minor</option><option value="major">Major</option><option value="critical">Critical</option></select></label>
+   <label>Source<select id="fb-src" class="tk-inp"><option>Client</option><option>Valeo team</option><option>Homecare</option><option>Mumzworld</option></select></label>
+   <label>Client name (optional)<input id="fb-client" class="tk-inp" type="text"></label>
+   <label>Order # (optional)<input id="fb-order" class="tk-inp" type="text"></label>
+  </div>
+  <label style="display:grid;gap:4px;font-size:12px;color:var(--text2);margin-top:10px">Feedback (in your own words)<textarea id="fb-text" class="tk-inp" rows="4" style="width:100%;box-sizing:border-box" placeholder="What happened, what the client said, what was done about it…"></textarea></label>
+  <div id="fb-m-msg" style="font-size:11px;margin-top:6px"></div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="tk-btn" id="fb-del" style="display:none;color:var(--sick)" onclick="fbDelete()">Delete</button><span style="flex:1"></span><button class="tk-btn" onclick="fbClose()">Cancel</button><button class="tk-btn pri" id="fb-save" onclick="fbSave()">Save</button></div>
+ </div>
+</div>
+<div class="tk-modal" id="fb-note-modal" onclick="if(event.target===this)fbNoteClose()">
+ <div class="tk-modal-box" style="max-width:520px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:15px;font-weight:700" id="fb-n-title">Notes</div><button class="tk-x" style="font-size:20px" onclick="fbNoteClose()">✕</button></div>
+  <textarea id="fb-n-text" class="tk-inp" rows="6" style="width:100%;box-sizing:border-box" placeholder="Actions agreed, training given, follow-up date…"></textarea>
+  <div id="fb-n-meta" style="font-size:10px;color:var(--text3);margin-top:4px"></div>
+  <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end"><button class="tk-btn" onclick="fbNoteClose()">Cancel</button><button class="tk-btn pri" id="fb-n-save" onclick="fbNoteSave()">Save notes</button></div>
+ </div>
+</div>
 <div class="page" id="page-cgsheet">
  <div class="tk-bar">
   <div style="font-size:15px;font-weight:700">📗 Caregiver Sheet</div>
@@ -13569,7 +13634,7 @@ function switchTab(tab){
   if(tab==='calendar') tab='roster';   // Calendar tab removed
   // HC partner accounts: Calendar + Roster only
   if(tab==='transport'&&!trCanSee()){alert('Access restricted');return;}
-  if(_session&&_session.role==='hc'&&tab!=='calendar'&&tab!=='roster'&&tab!=='complaints'&&tab!=='tickets'&&tab!=='leave'&&tab!=='avail'&&tab!=='ops'&&tab!=='openorders'&&tab!=='unassigned'&&!(tab==='transport'&&trIsShifa())&&!(tab==='visa'&&trIsShifa())){alert('Access restricted');return;}
+  if(_session&&_session.role==='hc'&&tab!=='calendar'&&tab!=='roster'&&tab!=='complaints'&&tab!=='tickets'&&tab!=='leave'&&tab!=='avail'&&tab!=='ops'&&tab!=='openorders'&&tab!=='unassigned'&&!(tab==='transport'&&trIsShifa())&&!(tab==='visa'&&trIsShifa())&&tab!=='feedback'){alert('Access restricted');return;}
   // Client accounts (e.g. Mumzworld): their own order list + tickets only
   if(_session&&_session.role==='client'&&tab!=='mumz'&&tab!=='tickets'){alert('Access restricted');return;}
   if(tab==='openorders'&&_session&&_session.role==='client'){alert('Access restricted');return;}
@@ -13579,7 +13644,7 @@ function switchTab(tab){
   if(tab==='mumz'){setTimeout(switchToMumz,80);}
   var _tabLbl={calendar:'calendar',analytics:'utilisation analytics',ops:'operations',planner:'schedule builder',roster:'roster',
     daily:'daily orders',supply:'supply',customleads:'lead tracker',bsleads:'babysitting leads',
-    complaints:'complaint',exclusive:'exclusive cgs',customers:'customer insights',openorders:'open orders',unassigned:'unassigned orders',visa:'shifa visa status',cgsheet:'caregiver sheet',profiles:'caregiver profiles',odrev:'revenue by order date',invoicing:'invoicing',penalty:'penalty',expecting:'expecting',tickets:'hc tickets',leave:'leave applications',
+    complaints:'complaint',exclusive:'exclusive cgs',customers:'customer insights',openorders:'open orders',unassigned:'unassigned orders',visa:'shifa visa status',cgsheet:'caregiver sheet',feedback:'caregiver feedback',profiles:'caregiver profiles',odrev:'revenue by order date',invoicing:'invoicing',penalty:'penalty',expecting:'expecting',tickets:'hc tickets',leave:'leave applications',
     mumz:'mumzworld orders', avail:'availability search', transport:'transport charges', pl:'p&l'}[tab]||tab;
   document.querySelectorAll('.main-tab').forEach(b=>b.classList.toggle('active',b.textContent.toLowerCase().includes(_tabLbl)));
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -13604,6 +13669,7 @@ function switchTab(tab){
   if(tab==='openorders'){ooRender();}
   if(tab==='unassigned'){uaRender();}
   if(tab==='visa'){vsInit();}
+  if(tab==='feedback'){fbInit();}
   if(tab==='cgsheet'){if(_session&&_session.role!=='master'){alert('Master access only');return;}gsInit();}
   if(tab==='profiles'){cpInit();}
   if(tab==='odrev'){odRender();}
@@ -21096,7 +21162,7 @@ function applySessionUI(){
   var _ocb=document.getElementById('oc-btn'); if(_ocb) _ocb.style.display=(_session.role==='master')?'':'none';
   if(_session.role==='hc'){
     var _shifa=trIsShifa();
-    document.querySelectorAll('.main-tab').forEach(function(t){var txt=t.textContent.trim();if(!txt.includes('Calendar')&&!txt.includes('Roster')&&!txt.includes('Complaint')&&!txt.includes('Tickets')&&!txt.includes('Leave Applications')&&!txt.includes('Operations')&&!txt.includes('Open Orders')&&!txt.includes('Unassigned Orders')&&!(_shifa&&txt.includes('Transport Charges'))&&!(_shifa&&txt.includes('Shifa Visa Status')))t.style.display='none';});
+    document.querySelectorAll('.main-tab').forEach(function(t){var txt=t.textContent.trim();if(!txt.includes('Calendar')&&!txt.includes('Roster')&&!txt.includes('Complaint')&&!txt.includes('Tickets')&&!txt.includes('Leave Applications')&&!txt.includes('Operations')&&!txt.includes('Open Orders')&&!txt.includes('Caregiver Feedback')&&!txt.includes('Unassigned Orders')&&!(_shifa&&txt.includes('Transport Charges'))&&!(_shifa&&txt.includes('Shifa Visa Status')))t.style.display='none';});
     // hide "Add Caregiver" but keep the Leave Report / Complaint exports available
     document.querySelectorAll('.add-cg-btn').forEach(function(ab){ if(!ab.classList.contains('lr-open-btn')) ab.style.display='none'; });
   }
@@ -26691,6 +26757,203 @@ async function vsImport(staff, visa){
     vsRender(); vsStatus('✓ Imported: ' + added + ' new caregiver' + (added === 1 ? '' : 's') + ', ' + filled + ' empty field' + (filled === 1 ? '' : 's') + ' filled');
   }catch(e){ console.warn('[visa] import', e); vsStatus('⚠ Import failed: ' + (e && e.message || e)); }
 }
+// ═════════ CAREGIVER FEEDBACK: complaints and applause per caregiver, with scorecards ═════════
+// valeo_cg_feedback/{id}: one feedback entry · valeo_cg_feedback_notes/{key}: scorecard notes ('cg|<name>|<hc>' or 'hc|<hc>')
+var _fb = {list:[], notes:{}, loaded:false, err:'', view:'log', type:'complaint', editId:null, noteKey:''};
+var FB_SEV = {minor:5, major:12, critical:25}, FB_APPLAUSE = 6, FB_BASE = 70;
+function fbIsHC(){ return !!(_session && _session.role === 'hc'); }
+function fbCanEdit(){ return !!(_session && _session.role === 'master'); }
+async function fbInit(){
+  document.getElementById('fb-add-btn').style.display = fbCanEdit() ? '' : 'none';
+  fbFillHCFilter(); fbFillCGFilter();
+  if(!_fb.loaded) await fbLoad();
+  fbRender();
+}
+async function fbLoad(){
+  try{
+    if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
+    var s = await _db.collection('valeo_cg_feedback').get(), list = [];
+    s.forEach(function(d){ list.push(Object.assign({id:d.id}, d.data())); });
+    var n = await _db.collection('valeo_cg_feedback_notes').get(), notes = {};
+    n.forEach(function(d){ notes[d.id.replace(/∕/g, '/')] = d.data(); });
+    _fb.list = list; _fb.notes = notes; _fb.loaded = true; _fb.err = '';
+  }catch(e){ console.warn('[feedback] load', e); _fb.err = e && e.message || String(e); }
+}
+function fbOwnHC(){ return fbIsHC() ? tkSessionHC() : ''; }
+function fbFillHCFilter(){
+  var el = document.getElementById('fb-f-hc'); if(!el) return;
+  if(fbIsHC()){ el.innerHTML = '<option value="' + tkEsc(fbOwnHC()) + '">' + tkEsc(fbOwnHC()) + '</option>'; el.disabled = true; document.getElementById('fb-v-hc').style.display = 'none'; return; }
+  var cur = el.value, hcs = tkHomecares();
+  el.innerHTML = '<option value="">All homecares</option>' + hcs.map(function(h){ return '<option' + (h === cur ? ' selected' : '') + '>' + tkEsc(h) + '</option>'; }).join('');
+}
+function fbFillCGFilter(){
+  var el = document.getElementById('fb-f-cg'); if(!el) return;
+  var hc = document.getElementById('fb-f-hc').value, cur = el.value;
+  var names = new Set(tkCaregiversFor(hc));
+  _fb.list.forEach(function(x){ if(!hc || tkHCMatch(x.hc, hc)) names.add(x.cg); });
+  el.innerHTML = '<option value="">All caregivers</option>' + [...names].filter(Boolean).sort().map(function(n){ return '<option' + (n === cur ? ' selected' : '') + '>' + tkEsc(n) + '</option>'; }).join('');
+}
+function fbView(v){ _fb.view = v; [].forEach.call(document.querySelectorAll('#fb-views button'), function(b, i){ b.classList.toggle('on', ['log','cg','hc'][i] === v); }); fbRender(); }
+function fbInPeriod(ds){
+  var p = document.getElementById('fb-f-period').value; if(p === 'all' || !ds) return true;
+  var today = avToday();
+  if(p === 'month') return ds.slice(0,7) === today.slice(0,7);
+  var d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - (+p)); return ds >= d.toISOString().slice(0,10);
+}
+function fbFiltered(ignoreType){
+  var hc = document.getElementById('fb-f-hc').value || fbOwnHC(), cg = document.getElementById('fb-f-cg').value,
+      ty = ignoreType ? '' : document.getElementById('fb-f-type').value, q = (document.getElementById('fb-q').value||'').toLowerCase().trim();
+  return _fb.list.filter(function(x){
+    if(fbOwnHC() && !tkHCMatch(x.hc, fbOwnHC())) return false;      // a homecare sees only its own caregivers
+    if(hc && !tkHCMatch(x.hc, hc)) return false;
+    if(cg && x.cg !== cg) return false;
+    if(ty && x.type !== ty) return false;
+    if(!fbInPeriod(x.date)) return false;
+    if(q && [x.cg, x.hc, x.client, x.order, x.text, x.cat].join(' ').toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at)); });
+}
+function fbScore(items){
+  var s = FB_BASE, a = 0, c = {minor:0, major:0, critical:0};
+  items.forEach(function(x){ if(x.type === 'applause'){ s += FB_APPLAUSE; a++; } else { s -= FB_SEV[x.sev] || FB_SEV.minor; c[x.sev || 'minor']++; } });
+  s = Math.max(0, Math.min(100, s));
+  return {score:s, grade:s >= 85 ? 'A' : s >= 70 ? 'B' : s >= 50 ? 'C' : 'D', applause:a, comp:c, complaints:c.minor + c.major + c.critical, n:items.length};
+}
+function fbGradeHTML(g){ return '<span class="fb-grade ' + g + '">' + g + '</span>'; }
+function fbBar(s){ var col = s >= 85 ? '#3fb950' : s >= 70 ? '#2f81f7' : s >= 50 ? '#f59e0b' : '#f85149'; return '<div style="display:flex;align-items:center;gap:8px"><b style="min-width:26px;text-align:right">' + s + '</b><div class="fb-bar" style="flex:1"><span style="width:' + s + '%;background:' + col + '"></span></div></div>'; }
+function fbNoteCell(key, label){
+  var n = _fb.notes[key], txt = n && n.text ? n.text : '';
+  return '<td class="fb-note">' + (txt ? tkEsc(txt) : '<span style="color:var(--text3)">—</span>')
+    + (fbCanEdit() ? ' <a href="#" onclick="event.preventDefault();fbNoteOpen(\'' + encodeURIComponent(key) + '\',\'' + encodeURIComponent(label) + '\')" style="font-size:11px;color:var(--accent)">' + (txt ? 'edit' : '+ add') + '</a>' : '') + '</td>';
+}
+function fbRender(){
+  var tb = document.getElementById('fb-tbl'); if(!tb) return;
+  var w = document.getElementById('fb-warn');
+  w.innerHTML = _fb.err ? '<div style="margin:0 0 14px;padding:10px 14px;border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.1);border-radius:8px;font-size:12px">⚠ Could not load feedback (' + tkEsc(_fb.err) + '). <button class="tk-btn" onclick="_fb.loaded=false;fbInit()">↻ Retry</button></div>' : '';
+  var all = fbFiltered(true), list = fbFiltered(false), K = fbScore(all);
+  var cgs = {}; all.forEach(function(x){ cgs[x.cg + '|' + x.hc] = 1; });
+  var kpi = function(v, l, c){ return '<div class="tk-kpi"><div class="tk-kpi-v" style="color:' + (c||'var(--text)') + '">' + v + '</div><div class="tk-kpi-l">' + l + '</div></div>'; };
+  document.getElementById('fb-kpis').innerHTML = kpi(K.applause, '👏 Applause', '#3fb950') + kpi(K.complaints, '👎 Complaints', K.complaints ? '#f85149' : '')
+    + kpi(K.comp.critical + ' / ' + K.comp.major + ' / ' + K.comp.minor, 'Critical / major / minor') + kpi(Object.keys(cgs).length, 'Caregivers with feedback');
+  if(_fb.view === 'log'){
+    document.getElementById('fb-title').textContent = 'Feedback log · ' + list.length;
+    document.getElementById('fb-sub').textContent = fbCanEdit() ? 'Click a row to edit' : '';
+    tb.innerHTML = '<thead><tr><th>Date</th><th>Type</th><th>Caregiver</th><th>Homecare</th><th>Category</th><th>Feedback</th><th>Client · order</th><th>Source</th><th>Added by</th></tr></thead><tbody>'
+      + (list.map(function(x){
+          var ty = x.type === 'applause' ? '<span class="fb-pill a">👏 Applause</span>' : '<span class="fb-pill c">👎 Complaint</span> <span class="fb-pill ' + (x.sev||'minor') + '">' + ({minor:'Minor',major:'Major',critical:'Critical'}[x.sev] || 'Minor') + '</span>';
+          return '<tr' + (fbCanEdit() ? ' style="cursor:pointer" onclick="fbOpen(\'' + x.id + '\')"' : '') + '><td style="white-space:nowrap">' + tkEsc(x.date||'') + '</td><td>' + ty + '</td><td><b>' + tkEsc(x.cg||'') + '</b></td><td>' + tkEsc(x.hc||'') + '</td><td>' + tkEsc(x.cat||'') + '</td>'
+            + '<td class="fb-txt">' + tkEsc(x.text||'') + '</td><td style="font-size:11px">' + tkEsc(x.client||'—') + (x.order ? '<br>#' + tkEsc(x.order) : '') + '</td><td style="font-size:11px">' + tkEsc(x.src||'') + '</td><td style="font-size:11px;color:var(--text3)">' + tkEsc(x.by||'') + '</td></tr>';
+        }).join('') || '<tr><td class="tk-empty" colspan="9">' + (_fb.list.length ? 'No feedback matches these filters.' : (fbCanEdit() ? 'No feedback yet. Click + Add feedback to log the first complaint or applause.' : 'No feedback recorded for your caregivers yet.')) + '</td></tr>') + '</tbody>';
+  } else if(_fb.view === 'cg'){
+    var g = {}; all.forEach(function(x){ var k = x.cg + '|' + x.hc; (g[k] = g[k] || []).push(x); });
+    var rows = Object.keys(g).map(function(k){ var s = fbScore(g[k]); return {k:k, cg:k.split('|')[0], hc:k.split('|').slice(1).join('|'), s:s, last:g[k][0].date}; })
+      .sort(function(a, b){ return a.s.score - b.s.score || b.s.complaints - a.s.complaints; });
+    document.getElementById('fb-title').textContent = 'Caregiver scorecard · ' + rows.length + ' caregivers';
+    document.getElementById('fb-sub').textContent = 'Lowest scores first';
+    tb.innerHTML = '<thead><tr><th>Grade</th><th>Caregiver</th><th>Homecare</th><th style="min-width:150px">Score</th><th>👏 Applause</th><th>👎 Complaints</th><th>Critical · major · minor</th><th>Last feedback</th><th>Notes</th></tr></thead><tbody>'
+      + (rows.map(function(r){ return '<tr><td>' + fbGradeHTML(r.s.grade) + '</td><td><b>' + tkEsc(r.cg) + '</b></td><td>' + tkEsc(r.hc) + '</td><td>' + fbBar(r.s.score) + '</td><td>' + r.s.applause + '</td><td>' + r.s.complaints + '</td><td>' + r.s.comp.critical + ' · ' + r.s.comp.major + ' · ' + r.s.comp.minor + '</td><td style="white-space:nowrap">' + tkEsc(r.last||'') + '</td>' + fbNoteCell('cg|' + r.k, r.cg + ' (' + r.hc + ')') + '</tr>'; }).join('')
+         || '<tr><td class="tk-empty" colspan="9">No feedback in this period.</td></tr>') + '</tbody>';
+  } else {
+    var gc = {}; all.forEach(function(x){ var k = x.cg + '|' + x.hc; (gc[k] = gc[k] || []).push(x); });
+    var hcs = {}; Object.keys(gc).forEach(function(k){ var h = k.split('|').slice(1).join('|'); (hcs[h] = hcs[h] || []).push({cg:k.split('|')[0], s:fbScore(gc[k])}); });
+    var hr = Object.keys(hcs).map(function(h){ var L = hcs[h], avg = Math.round(L.reduce(function(t, x){ return t + x.s.score; }, 0) / L.length);
+        var tot = L.reduce(function(t, x){ t.a += x.s.applause; t.c += x.s.complaints; t.cr += x.s.comp.critical; t.mj += x.s.comp.major; t.mn += x.s.comp.minor; return t; }, {a:0, c:0, cr:0, mj:0, mn:0});
+        var low = L.filter(function(x){ return x.s.grade === 'D' || x.s.grade === 'C'; }).map(function(x){ return x.cg; });
+        return {h:h, avg:avg, grade:avg >= 85 ? 'A' : avg >= 70 ? 'B' : avg >= 50 ? 'C' : 'D', n:L.length, tot:tot, low:low}; })
+      .sort(function(a, b){ return a.avg - b.avg; });
+    document.getElementById('fb-title').textContent = 'Homecare scorecard · ' + hr.length + ' homecares';
+    document.getElementById('fb-sub').textContent = 'Average of the caregivers\' scores';
+    tb.innerHTML = '<thead><tr><th>Grade</th><th>Homecare</th><th style="min-width:150px">Score</th><th>Caregivers with feedback</th><th>👏 Applause</th><th>👎 Complaints</th><th>Critical · major · minor</th><th>Caregivers graded C or D</th><th>Notes</th></tr></thead><tbody>'
+      + (hr.map(function(r){ return '<tr><td>' + fbGradeHTML(r.grade) + '</td><td><b>' + tkEsc(r.h) + '</b></td><td>' + fbBar(r.avg) + '</td><td>' + r.n + '</td><td>' + r.tot.a + '</td><td>' + r.tot.c + '</td><td>' + r.tot.cr + ' · ' + r.tot.mj + ' · ' + r.tot.mn + '</td><td style="font-size:11.5px">' + (r.low.length ? tkEsc(r.low.join(', ')) : '<span style="color:var(--text3)">none</span>') + '</td>' + fbNoteCell('hc|' + r.h, r.h) + '</tr>'; }).join('')
+         || '<tr><td class="tk-empty" colspan="9">No feedback in this period.</td></tr>') + '</tbody>';
+  }
+}
+// ── add / edit ──
+function fbSetType(t){ _fb.type = t; document.getElementById('fb-t-complaint').className = t === 'complaint' ? 'on c' : ''; document.getElementById('fb-t-applause').className = t === 'applause' ? 'on a' : ''; document.getElementById('fb-sev-wrap').style.display = t === 'complaint' ? '' : 'none'; }
+function fbFillCGs(sel){
+  var hc = document.getElementById('fb-hc').value, el = document.getElementById('fb-cg');
+  var list = hc ? tkCaregiversFor(hc) : [];
+  el.innerHTML = '<option value="">' + (hc ? 'Choose caregiver…' : 'Choose the homecare first') + '</option>' + list.map(function(n){ return '<option' + (n === sel ? ' selected' : '') + '>' + tkEsc(n) + '</option>'; }).join('') + (hc ? '<option value="__other">Other (type the name)…</option>' : '');
+  if(sel && list.indexOf(sel) < 0){ el.value = '__other'; document.getElementById('fb-cg-other').value = sel; } 
+  fbCGOther();
+}
+function fbCGOther(){ document.getElementById('fb-cg-other-wrap').style.display = document.getElementById('fb-cg').value === '__other' ? '' : 'none'; }
+function fbOpen(id){
+  if(!fbCanEdit()) return;
+  var x = id ? _fb.list.find(function(y){ return y.id === id; }) : null;
+  _fb.editId = x ? x.id : null;
+  document.getElementById('fb-m-title').textContent = x ? 'Edit feedback' : 'Add feedback';
+  var hs = document.getElementById('fb-hc'), fh = document.getElementById('fb-f-hc').value;
+  hs.innerHTML = '<option value="">Choose homecare…</option>' + tkHomecares().map(function(h){ return '<option>' + tkEsc(h) + '</option>'; }).join('');
+  hs.value = x ? x.hc : (fh || '');
+  if(x && hs.value !== x.hc){ hs.insertAdjacentHTML('beforeend', '<option>' + tkEsc(x.hc) + '</option>'); hs.value = x.hc; }
+  fbFillCGs(x ? x.cg : (document.getElementById('fb-f-cg').value || ''));
+  fbSetType(x ? x.type : 'complaint');
+  document.getElementById('fb-date').value = x ? x.date : avToday();
+  document.getElementById('fb-cat').value = x ? x.cat : 'Care quality';
+  document.getElementById('fb-sev').value = x ? (x.sev || 'minor') : 'minor';
+  document.getElementById('fb-src').value = x ? x.src : 'Client';
+  document.getElementById('fb-client').value = x ? x.client || '' : '';
+  document.getElementById('fb-order').value = x ? x.order || '' : '';
+  document.getElementById('fb-text').value = x ? x.text || '' : '';
+  document.getElementById('fb-del').style.display = x ? '' : 'none';
+  document.getElementById('fb-m-msg').textContent = '';
+  document.getElementById('fb-modal').classList.add('show');
+}
+function fbClose(){ document.getElementById('fb-modal').classList.remove('show'); }
+async function fbSave(){
+  var m = document.getElementById('fb-m-msg'), err = function(s){ m.style.color = 'var(--sick)'; m.textContent = s; };
+  var hc = document.getElementById('fb-hc').value, cgSel = document.getElementById('fb-cg').value;
+  var cg = cgSel === '__other' ? document.getElementById('fb-cg-other').value.trim() : cgSel;
+  var text = document.getElementById('fb-text').value.trim(), date = document.getElementById('fb-date').value;
+  if(!hc) return err('Choose the homecare.'); if(!cg) return err('Choose or type the caregiver.'); if(!date) return err('Choose the date.'); if(!text) return err('Write the feedback.');
+  var v = {type:_fb.type, hc:hc, cg:cg, date:date, cat:document.getElementById('fb-cat').value, sev:_fb.type === 'complaint' ? document.getElementById('fb-sev').value : '',
+           src:document.getElementById('fb-src').value, client:document.getElementById('fb-client').value.trim(), order:document.getElementById('fb-order').value.trim().replace(/^#/, ''),
+           text:text.slice(0, 2000), by:(_session && _session.username) || '', at:new Date().toISOString()};
+  var b = document.getElementById('fb-save'); b.disabled = true; b.textContent = 'Saving…';
+  try{
+    if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
+    var id = _fb.editId || ('f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    var old = _fb.editId ? _fb.list.find(function(y){ return y.id === id; }) : null; if(old && old.created) v.created = old.created; else v.created = v.at;
+    await _db.collection('valeo_cg_feedback').doc(id).set(v);
+    _fb.list = _fb.list.filter(function(y){ return y.id !== id; }).concat([Object.assign({id:id}, v)]);
+    fbClose(); fbFillCGFilter(); fbRender(); tkToast(_fb.type === 'applause' ? '👏 Applause saved' : '👎 Complaint saved');
+  }catch(e){ err('Could not save: ' + (e && e.message || e)); }
+  b.disabled = false; b.textContent = 'Save';
+}
+async function fbDelete(){
+  if(!_fb.editId || !confirm('Delete this feedback?')) return;
+  try{ await _db.collection('valeo_cg_feedback').doc(_fb.editId).delete(); _fb.list = _fb.list.filter(function(y){ return y.id !== _fb.editId; }); fbClose(); fbRender(); tkToast('Feedback deleted'); }
+  catch(e){ document.getElementById('fb-m-msg').textContent = 'Could not delete: ' + (e && e.message || e); }
+}
+// ── scorecard notes ──
+function fbNoteOpen(key, label){
+  key = decodeURIComponent(key); label = decodeURIComponent(label); _fb.noteKey = key;
+  var n = _fb.notes[key] || {};
+  document.getElementById('fb-n-title').textContent = 'Notes · ' + label;
+  document.getElementById('fb-n-text').value = n.text || '';
+  document.getElementById('fb-n-meta').textContent = n.by ? 'Last edited by ' + n.by + (n.at ? ' on ' + String(n.at).slice(0, 10) : '') : '';
+  document.getElementById('fb-note-modal').classList.add('show');
+}
+function fbNoteClose(){ document.getElementById('fb-note-modal').classList.remove('show'); }
+async function fbNoteSave(){
+  var v = {text:document.getElementById('fb-n-text').value.trim().slice(0, 2000), by:(_session && _session.username) || '', at:new Date().toISOString()};
+  try{ if(!_db) await initFirebase(); await _db.collection('valeo_cg_feedback_notes').doc(_fb.noteKey.replace(/\//g, '∕')).set(v);
+    _fb.notes[_fb.noteKey] = v; fbNoteClose(); fbRender(); tkToast('Notes saved'); }
+  catch(e){ document.getElementById('fb-n-meta').textContent = 'Could not save: ' + (e && e.message || e); }
+}
+function fbExport(){
+  var list = fbFiltered(false), head = ['Date','Type','Severity','Caregiver','Homecare','Category','Feedback','Client','Order #','Source','Added by'];
+  var rows = list.map(function(x){ return [x.date, x.type === 'applause' ? 'Applause' : 'Complaint', x.sev || '', x.cg, x.hc, x.cat, x.text, x.client || '', x.order || '', x.src || '', x.by || '']; });
+  var all = fbFiltered(true), g = {}; all.forEach(function(x){ var k = x.cg + '|' + x.hc; (g[k] = g[k] || []).push(x); });
+  var sc = Object.keys(g).map(function(k){ var s = fbScore(g[k]), n = _fb.notes['cg|' + k]; return [k.split('|')[0], k.split('|').slice(1).join('|'), s.score, s.grade, s.applause, s.complaints, s.comp.critical, s.comp.major, s.comp.minor, n && n.text || '']; });
+  var name = 'valeo-caregiver-feedback-' + avToday();
+  if(typeof XLSX === 'undefined'){ alert('Excel export is not available right now.'); return; }
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), 'Feedback');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Caregiver','Homecare','Score','Grade','Applause','Complaints','Critical','Major','Minor','Notes']].concat(sc)), 'Caregiver scorecard');
+  XLSX.writeFile(wb, name + '.xlsx');
+}
 // ═════════ CAREGIVER SHEET: live view and editing of the Google Sheet's tabs ═════════
 var _gs = {tab:'Staff details', tabs:['Staff details','Visa Status','Homecare POC'], data:{}, timer:null, busy:0};
 function gsInit(){
@@ -26922,7 +27185,7 @@ function uaDownload(){
 // ═════════════════════════════════════════════════════════════════
 var NAV_GROUPS = [
   {id:'sched',   label:'🗓 Scheduling',        short:'🗓 Schedule', tabs:['roster','planner','avail','ops','openorders','unassigned']},
-  {id:'hc',      label:'🏥 Homecare Partners', short:'🏥 Partners', tabs:['profiles','exclusive','visa','cgsheet','tickets','leave','complaints','penalty','supply']},
+  {id:'hc',      label:'🏥 Homecare Partners', short:'🏥 Partners', tabs:['profiles','exclusive','visa','cgsheet','feedback','tickets','leave','complaints','penalty','supply']},
   {id:'growth',  label:'🎯 Leads & Clients',   short:'🎯 Leads',    tabs:['customers','customleads','bsleads','expecting','mumz']},
   {id:'finance', label:'💰 Finance & Reports', short:'💰 Finance',  tabs:['analytics','pl','invoicing','odrev','transport']}
 ];
