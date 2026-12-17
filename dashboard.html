@@ -11304,13 +11304,14 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
 <div class="page" id="page-cgmap">
  <div class="tk-bar">
   <div style="font-size:15px;font-weight:700">🗺️ Daily Map</div>
-  <div class="cu-seg" id="cm-views"><button class="on" onclick="cmView('day')">Day plan</button><button onclick="cmView('homes')">Caregiver locations</button></div>
+  <div class="cu-seg" id="cm-views"><button class="on" onclick="cmView('day')">Day plan</button><button onclick="cmView('month')">Month summary</button><button onclick="cmView('homes')">Caregiver locations</button></div>
+  <span class="cm-mon" style="display:none"><button class="tk-btn" onclick="cmShiftMonth(-1)">‹</button><input id="cm-month" type="month" class="tk-inp" onchange="cmRender()"><button class="tk-btn" onclick="cmShiftMonth(1)">›</button></span>
   <span class="cm-day"><button class="tk-btn" onclick="cmShift(-1)">‹</button><input id="cm-date" type="date" class="tk-inp" onchange="cmRender()"><button class="tk-btn" onclick="cmShift(1)">›</button><button class="tk-btn" onclick="cmToday()">Today</button></span>
-  <select id="cm-f-city" class="tk-inp cm-day" onchange="cmRender()"><option value="">All cities</option></select>
-  <select id="cm-f-hc" class="tk-inp cm-day" onchange="cmRender()"><option value="">All homecares</option></select>
+  <select id="cm-f-city" class="tk-inp cm-flt" onchange="cmRender()"><option value="">All cities</option></select>
+  <select id="cm-f-hc" class="tk-inp cm-flt" onchange="cmRender()"><option value="">All homecares</option></select>
   <input id="cm-q" class="tk-inp" type="text" placeholder="Search caregiver, client, area…" oninput="cmRender()" style="width:190px">
   <button class="tk-btn" onclick="cmPasteOpen()">📋 Paste caregiver locations</button>
-  <button class="tk-btn cm-day" onclick="cmExport()">⬇ Excel</button>
+  <button class="tk-btn cm-flt" onclick="cmView2Export()">⬇ Excel</button>
  </div>
  <div class="tk-kpis" id="cm-kpis"></div>
  <div class="tk-page">
@@ -26844,8 +26845,14 @@ async function cmLoad(){
     _cm.homes = h; _cm.loaded = true; _cm.err = '';
   }catch(e){ console.warn('[map] load', e); _cm.err = e && e.message || String(e); }
 }
-function cmView(v){ _cm.view = v; [].forEach.call(document.querySelectorAll('#cm-views button'), function(b, i){ b.classList.toggle('on', ['day','homes'][i] === v); });
-  [].forEach.call(document.querySelectorAll('#page-cgmap .cm-day'), function(e){ e.style.display = v === 'day' ? '' : 'none'; }); cmRender(); }
+function cmView(v){ _cm.view = v; [].forEach.call(document.querySelectorAll('#cm-views button'), function(b, i){ b.classList.toggle('on', ['day','month','homes'][i] === v); });
+  var show = function(cls, on){ [].forEach.call(document.querySelectorAll('#page-cgmap .' + cls), function(e){ e.style.display = on ? '' : 'none'; }); };
+  show('cm-day', v === 'day'); show('cm-mon', v === 'month'); show('cm-flt', v !== 'homes');
+  var m = document.getElementById('cm-month'); if(v === 'month' && !m.value) m.value = (document.getElementById('cm-date').value || dyToday()).slice(0, 7);
+  cmRender(); }
+function cmShiftMonth(n){ var m = document.getElementById('cm-month'), v = (m.value || dyToday().slice(0, 7)).split('-'), d = new Date(+v[0], +v[1] - 1 + n, 1);
+  m.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); cmRender(); }
+function cmView2Export(){ return _cm.view === 'month' ? cmExportMonth() : cmExport(); }
 function cmShift(n){ var d = new Date((document.getElementById('cm-date').value || dyToday()) + 'T00:00:00'); d.setDate(d.getDate() + n);
   document.getElementById('cm-date').value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); cmRender(); }
 function cmToday(){ document.getElementById('cm-date').value = dyToday(); cmRender(); }
@@ -26917,16 +26924,16 @@ function cmRowsFor(ds){
     var cll = cmLL(cl.map) || cmLL(o.map_raw) || (o.lat && o.lng ? [+o.lat, +o.lng] : null);
     var home = cmHomeFor(r.cg, city), hll = home ? (cmLL(home.ll) || cmLL(home.pin)) : null;
     var sm = dyMins(r.start), em = dyMins(r.end);
-    return {r:r, ds:ds, city:city, pkg:r.pkg || o.package_type || '', cg:r.cg, hc:r.hc, client:r.client, oid:r.oid, kind:r.kind,
+    return {r:r, ds:ds, city:city, pkg:r.pkg || o.package_type || '', cg:r.cg, hc:r.hc, client:r.client, oid:r.oid, cart:o.order_id || '', kind:r.kind,
       home:home, hll:hll, hq:home ? cmHomeQ(home) : '', hpin:home ? (home.pin || (hll ? 'https://www.google.com/maps/search/?api=1&query=' + hll.join(',') : '')) : '',
       caddr:caddr, cll:cll, cq:cmArea(caddr, city), cmap:locMapsUrl(cl && (cl.map || cl.address) ? cl : (caddr ? {address:caddr} : null), CM_CITY[city] || city),
       start:r.start, end:r.end, pick:sm == null ? '' : cmHM(sm - 60), rel:em == null ? (r.end || '') : cmHM(em), sm:sm};
   });
 }
-function cmFiltered(){
+function cmFiltered(rows){
   var ds = document.getElementById('cm-date').value || dyToday(), fc = document.getElementById('cm-f-city').value, fh = document.getElementById('cm-f-hc').value,
       q = (document.getElementById('cm-q').value||'').toLowerCase().trim();
-  var all = cmRowsFor(ds);
+  var all = rows || cmRowsFor(ds);
   var fill = function(id, vals, first){ var el = document.getElementById(id), cur = el.value; el.innerHTML = '<option value="">' + first + '</option>' + vals.map(function(v){ return '<option' + (v === cur ? ' selected' : '') + '>' + tkEsc(v) + '</option>'; }).join(''); };
   fill('cm-f-city', [...new Set(all.map(function(x){ return x.city; }).filter(Boolean))].sort(), 'All cities');
   fill('cm-f-hc', [...new Set(all.map(function(x){ return x.hc; }).filter(Boolean))].sort(), 'All homecares');
@@ -26945,6 +26952,7 @@ function cmRender(){
   m.innerHTML = _cm.err ? '<div style="margin:0 0 14px;padding:10px 14px;border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.1);border-radius:8px;font-size:12px">⚠ Could not load caregiver locations (' + tkEsc(_cm.err) + '). <button class="tk-btn" onclick="_cm.loaded=false;cmInit()">↻ Retry</button></div>'
     : (!Object.keys(_cm.homes).length ? '<div style="margin:0 0 14px;padding:10px 14px;border:1px solid var(--border);background:var(--bg3);border-radius:8px;font-size:12px">No caregiver home locations yet. Click <b>📋 Paste caregiver locations</b> and paste the Google Sheet "Caregiver locations".</div>' : '');
   if(_cm.view === 'homes') return cmRenderHomes();
+  if(_cm.view === 'month') return cmRenderMonth();
   var rows = cmFiltered(); _cm.rows = rows;
   var E = tkEsc, ds = document.getElementById('cm-date').value;
   var noHome = rows.filter(function(x){ return !x.home; }).length, noCl = rows.filter(function(x){ return !x.caddr && !x.cll; }).length;
@@ -27134,6 +27142,64 @@ async function cmPasteSave(){
     cmPasteClose(); cmRender(); tkToast('Imported ' + added + ' new, updated ' + upd);
   }catch(e){ m.style.color = 'var(--sick)'; m.textContent = 'Could not save: ' + (e && e.message || e); }
   b.disabled = false; b.textContent = 'Import';
+}
+// ── month summary: every day of the month, one row per order ──
+function cmMonthDays(ym){ var v = ym.split('-'), n = new Date(+v[0], +v[1], 0).getDate(), out = []; for(var d = 1; d <= n; d++) out.push(ym + '-' + String(d).padStart(2, '0')); return out; }
+function cmMonthData(){
+  var ym = document.getElementById('cm-month').value || dyToday().slice(0, 7), all = [];
+  cmMonthDays(ym).forEach(function(ds){ cmRowsFor(ds).forEach(function(x){ all.push(x); }); });
+  var days = cmFiltered(all).sort(function(a, b){ return a.ds.localeCompare(b.ds) || (a.sm == null ? 9999 : a.sm) - (b.sm == null ? 9999 : b.sm); });
+  var g = {}, order = [];
+  // one row per order: the cart order groups the day-by-day child orders of a weekly or monthly package
+  days.forEach(function(x){ var k = x.cart || x.oid || (x.client + '|' + x.cg); if(!g[k]){ g[k] = {k:k, oid:x.cart || x.oid, items:[]}; order.push(g[k]); } g[k].items.push(x); });
+  var most = function(L){ var c = {}; L.forEach(function(v){ if(v) c[v] = (c[v] || 0) + 1; }); return Object.keys(c).sort(function(a, b){ return c[b] - c[a]; })[0] || ''; };
+  var orders = order.map(function(o){ var L = o.items, f = L[0];
+    var cgs = [...new Set(L.map(function(x){ return x.cg; }))], dates = [...new Set(L.map(function(x){ return x.ds; }))].sort();
+    var main = most(L.map(function(x){ return x.cg; })), mx = L.find(function(x){ return x.cg === main; }) || f;
+    return {oid:o.oid, kids:[...new Set(L.map(function(x){ return x.oid; }).filter(Boolean))], client:f.client, caddr:f.caddr, cmap:f.cmap, pkg:most(L.map(function(x){ return x.pkg; })), hc:most(L.map(function(x){ return x.hc; })), city:f.city, kind:f.kind,
+      cgs:cgs, main:main, home:mx.home, hpin:mx.hpin, route:cmRoute(mx), dates:dates, n:dates.length,
+      pick:most(L.map(function(x){ return x.pick; })), shift:most(L.map(function(x){ return (x.start || '') + (x.end ? '–' + x.end : ''); })), rel:most(L.map(function(x){ return x.rel; }))};
+  }).sort(function(a, b){ return a.dates[0].localeCompare(b.dates[0]) || String(a.oid).localeCompare(String(b.oid)); });
+  return {ym:ym, days:days, orders:orders};
+}
+function cmDayRanges(dates){   // ['2026-12-01','2026-12-02','2026-12-05'] -> '1–2, 5'
+  var n = dates.map(function(d){ return +d.slice(8); }), out = [], a = null, b = null;
+  n.forEach(function(d){ if(a === null){ a = b = d; } else if(d === b + 1){ b = d; } else { out.push(a === b ? a : a + '–' + b); a = b = d; } });
+  if(a !== null) out.push(a === b ? a : a + '–' + b); return out.join(', ');
+}
+function cmRenderMonth(){
+  var D = cmMonthData(); _cm.month = D; var E = tkEsc, O = D.orders;
+  var mLbl = new Date(D.ym + '-01T00:00:00').toLocaleDateString([], {month:'long', year:'numeric'}), mShort = new Date(D.ym + '-01T00:00:00').toLocaleDateString([], {month:'short'});
+  var kpi = function(v, l, c){ return '<div class="tk-kpi"><div class="tk-kpi-v" style="color:' + (c||'var(--text)') + '">' + v + '</div><div class="tk-kpi-l">' + l + '</div></div>'; };
+  var noHome = O.filter(function(o){ return !o.home; }).length;
+  document.getElementById('cm-kpis').innerHTML = kpi(O.length, 'Orders') + kpi(D.days.length, 'Booking days (shifts)') + kpi([...new Set(D.days.map(function(x){ return x.cg; }))].length, 'Caregivers')
+    + kpi([...new Set(O.map(function(o){ return o.client; }))].length, 'Clients') + kpi(noHome, 'Orders without caregiver address', noHome ? '#f59e0b' : '');
+  document.getElementById('cm-title').textContent = 'Month summary · ' + mLbl + ' · ' + O.length + ' orders';
+  document.getElementById('cm-sub').textContent = 'One row per order · Excel has a By order and a By day sheet';
+  document.getElementById('cm-tbl').innerHTML = '<thead><tr><th>#</th><th>Order #</th><th>Client</th><th>Client location</th><th>Package</th><th>Caregiver</th><th>Caregiver location</th><th>Days in ' + E(mShort) + '</th><th>Pickup</th><th>Shift</th><th>Release</th><th>Route</th></tr></thead><tbody>'
+    + (O.map(function(o, i){ var h = o.home;
+        return '<tr><td style="color:var(--text3)">' + (i + 1) + '</td><td style="white-space:nowrap">' + (o.oid ? '#' + E(o.oid) : '–') + (o.kids.length > 1 ? '<br><small>' + o.kids.length + ' child orders</small>' : '') + '</td><td><b>' + E(o.client || '') + '</b><br><small>' + E(o.hc || '') + (o.kind === 'mumz' ? ' · Mumzworld' : '') + '</small></td>'
+          + '<td style="max-width:230px">' + E(o.caddr || '') + (o.cmap ? '<br><a href="' + E(o.cmap) + '" target="_blank" rel="noopener">📍 Map</a>' : '') + '</td><td>' + E(o.pkg) + '</td>'
+          + '<td><b>' + E(o.main) + '</b>' + (o.cgs.length > 1 ? '<br><small>also ' + E(o.cgs.filter(function(c){ return c !== o.main; }).join(', ')) + '</small>' : '') + '</td>'
+          + '<td style="max-width:200px">' + (h ? E([h.area, h.addr].filter(Boolean).join(' · ') || (CM_CITY[h.city] || '')) + (o.hpin ? '<br><a href="' + E(o.hpin) + '" target="_blank" rel="noopener">📍 Pin</a>' : '') : '<span class="cm-miss">No address</span>') + '</td>'
+          + '<td><b>' + o.n + '</b><br><small>' + E(cmDayRanges(o.dates)) + ' ' + E(mShort) + '</small></td><td class="cm-time">' + E(o.pick || '–') + '</td><td style="white-space:nowrap">' + E(o.shift) + '</td><td class="cm-time">' + E(o.rel || '–') + '</td>'
+          + '<td>' + (o.route ? '<a href="' + E(o.route) + '" target="_blank" rel="noopener">🧭 Directions</a>' : '') + '</td></tr>'; }).join('')
+      || '<tr><td class="tk-empty" colspan="12">No bookings with a caregiver in ' + E(mLbl) + '.</td></tr>') + '</tbody>';
+}
+function cmExportMonth(){
+  if(typeof XLSX === 'undefined'){ alert('Excel export is not available right now.'); return; }
+  var D = _cm.month || cmMonthData();
+  var loc = function(h){ return h ? [h.addr, h.area, CM_CITY[h.city] || h.city].filter(Boolean).join(', ') : ''; };
+  var byOrder = D.orders.map(function(o, i){ return [i + 1, o.oid, o.kids.join(', '), o.client, o.caddr, o.cmap, o.pkg, o.hc, o.kind === 'mumz' ? 'Mumzworld' : 'Valeo', o.main, o.cgs.filter(function(c){ return c !== o.main; }).join(', '), loc(o.home), o.hpin || '',
+      o.dates[0], o.dates[o.dates.length - 1], o.n, cmDayRanges(o.dates), o.pick, o.shift, o.rel, o.route]; });
+  var byDay = D.days.map(function(x){ return [x.ds, x.cart, x.oid, x.client, x.caddr, x.pkg, x.hc, x.cg, loc(x.home), x.hpin || '', x.pick, (x.start || '') + (x.end ? '–' + x.end : ''), x.rel, cmRoute(x)]; });
+  var wb = XLSX.utils.book_new();
+  var s1 = XLSX.utils.aoa_to_sheet([['#','Order #','Child orders','Client','Client location','Client map','Package','Homecare','Channel','Caregiver','Other caregivers','Caregiver location','Caregiver pin','First day','Last day','Days in month','Days','Pickup','Shift','Release','Directions']].concat(byOrder));
+  var s2 = XLSX.utils.aoa_to_sheet([['Date','Order #','Child order #','Client','Client location','Package','Homecare','Caregiver','Caregiver location','Caregiver pin','Pickup','Shift','Release','Directions']].concat(byDay));
+  s1['!cols'] = [4,10,24,22,40,20,28,14,10,22,18,34,20,11,11,8,14,8,18,8,20].map(function(w){ return {wch:w}; });
+  s2['!cols'] = [11,10,10,22,40,28,14,22,34,20,8,18,8,20].map(function(w){ return {wch:w}; });
+  XLSX.utils.book_append_sheet(wb, s1, 'By order'); XLSX.utils.book_append_sheet(wb, s2, 'By day');
+  XLSX.writeFile(wb, 'valeo-month-plan-' + D.ym + '.xlsx');
 }
 function cmExport(){
   if(typeof XLSX === 'undefined'){ alert('Excel export is not available right now.'); return; }
