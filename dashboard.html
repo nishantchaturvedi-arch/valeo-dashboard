@@ -11321,6 +11321,21 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
   <div style="font-size:11px;color:var(--text3);line-height:1.7;padding:2px 4px 16px">Pickup time is one hour before the shift starts; release time is when the shift ends. Caregiver home locations come from the <b>Caregiver locations</b> list (paste the Google Sheet "Caregiver locations" with <b>Paste caregiver locations</b>). Client locations are the address saved on the booking, or the address from the order. Map points without exact coordinates are placed at the area (marked "approx."); short Google Maps links (maps.app.goo.gl) can't be read by the map, so add "lat, lng" in the Caregiver locations list for an exact pin. The links always open the exact pin in Google Maps.</div>
  </div>
 </div>
+<div class="tk-modal" id="cm-addr" onclick="if(event.target===this)cmAddrClose()">
+ <div class="tk-modal-box" style="max-width:520px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-size:15px;font-weight:700" id="cm-a-title">Add address</div><button class="tk-x" style="font-size:20px" onclick="cmAddrClose()">✕</button></div>
+  <div class="fb-grid">
+   <label>City<select id="cm-a-city" class="tk-inp"><option>DXB</option><option>AUH</option><option>SHJ</option><option>RAK</option><option>Alain</option></select></label>
+   <label>Area<input id="cm-a-area" class="tk-inp" type="text" placeholder="e.g. Al Barsha"></label>
+   <label style="grid-column:1/-1">Address<textarea id="cm-a-addr" class="tk-inp" rows="2" placeholder="Building / villa, street, area"></textarea></label>
+   <label>Google Maps link (optional)<input id="cm-a-pin" class="tk-inp" type="text" placeholder="https://maps.app.goo.gl/…"></label>
+   <label>Lat, lng (optional, exact map pin)<input id="cm-a-ll" class="tk-inp" type="text" placeholder="25.2048, 55.2708"></label>
+   <label style="grid-column:1/-1">Note<input id="cm-a-note" class="tk-inp" type="text"></label>
+  </div>
+  <div id="cm-a-msg" style="font-size:11px;color:var(--sick);margin-top:6px"></div>
+  <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end"><button class="tk-btn" onclick="cmAddrClose()">Cancel</button><button class="tk-btn pri" onclick="cmAddrSave()">Save</button></div>
+ </div>
+</div>
 <div class="tk-modal" id="cm-paste" onclick="if(event.target===this)cmPasteClose()">
  <div class="tk-modal-box" style="max-width:620px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:15px;font-weight:700">Paste caregiver locations</div><button class="tk-x" style="font-size:20px" onclick="cmPasteClose()">✕</button></div>
@@ -26892,7 +26907,7 @@ async function cmGeoRun(){
 }
 // ── day plan rows ──
 function cmHomeQ(h){ var cn = CM_CITY[h.city] || h.city || '', a = String(h.area||'').replace(/,?\s*(united arab emirates|uae)\s*$/i, '').trim();
-  return a ? a + (cn && a.toLowerCase().indexOf(cn.toLowerCase()) < 0 ? ', ' + cn : '') + ', UAE' : ''; }
+  return a ? a + (cn && a.toLowerCase().indexOf(cn.toLowerCase()) < 0 ? ', ' + cn : '') + ', UAE' : (h.addr ? cmArea(h.addr, h.city) : ''); }
 function cmHM(m){ m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m % 60).padStart(2,'0'); }
 function cmRowsFor(ds){
   return dyCollect(ds).filter(function(r){ return !r.off && r.cg; }).map(function(r){
@@ -26922,7 +26937,7 @@ function cmFiltered(){
   });
 }
 function cmRoute(x){
-  var o = x.hll ? x.hll.join(',') : (x.hq || ''), d = x.cll ? x.cll.join(',') : (x.caddr ? [x.caddr, CM_CITY[x.city] || x.city].join(', ') : '');
+  var o = x.hll ? x.hll.join(',') : (x.home && x.home.addr ? [x.home.addr, x.home.area, CM_CITY[x.home.city] || x.home.city].filter(Boolean).join(', ') : (x.hq || '')), d = x.cll ? x.cll.join(',') : (x.caddr ? [x.caddr, CM_CITY[x.city] || x.city].join(', ') : '');
   return o && d ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(o) + '&destination=' + encodeURIComponent(d) : '';
 }
 function cmRender(){
@@ -26944,7 +26959,7 @@ function cmRender(){
         var h = x.home, rt = cmRoute(x);
         return '<tr><td><span class="cm-n">' + (i + 1) + '</span></td><td style="white-space:nowrap">' + E(ds) + '</td><td>' + E(x.pkg || '') + (x.kind === 'mumz' ? '<br><small>Mumzworld</small>' : '') + '</td>'
           + '<td><b>' + E(x.cg) + '</b><br><small>' + E(x.hc || '') + '</small></td>'
-          + '<td>' + (h ? E(h.area || (CM_CITY[h.city] || '')) + (x.hpin ? '<br><a href="' + E(x.hpin) + '" target="_blank" rel="noopener">📍 Pin</a>' : '') + (h.note ? ' <small>' + E(h.note) + '</small>' : '') : '<span class="cm-miss">Not in the list</span>') + '</td>'
+          + '<td style="max-width:230px">' + (h ? E(h.area || (h.addr ? '' : CM_CITY[h.city] || '')) + (h.addr ? (h.area ? '<br>' : '') + '<small style="color:var(--text2)">' + E(h.addr) + '</small>' : '') + (x.hpin ? '<br><a href="' + E(x.hpin) + '" target="_blank" rel="noopener">📍 Pin</a>' : '') + (h.note ? ' <small>' + E(h.note) + '</small>' : '') + ' <a href="#" style="font-size:11px" onclick="event.preventDefault();cmAddrOpen(' + i + ')">edit</a>' : '<span class="cm-miss">No address</span><br><a href="#" onclick="event.preventDefault();cmAddrOpen(' + i + ')">+ Add address</a>') + '</td>'
           + '<td>' + E(x.client || '') + (x.oid ? '<br><small>#' + E(x.oid) + '</small>' : '') + '</td>'
           + '<td style="max-width:260px">' + (x.caddr ? E(x.caddr) : (x.cll ? '' : '<span class="cm-miss">No address</span>')) + (x.cmap ? '<br><a href="' + E(x.cmap) + '" target="_blank" rel="noopener">📍 Map</a>' : '') + '</td>'
           + '<td class="cm-time">' + E(x.pick || '–') + '</td><td style="white-space:nowrap">' + E((x.start || '') + (x.end ? '–' + x.end : '')) + '</td><td class="cm-time">' + E(x.rel || '–') + '</td>'
@@ -26979,13 +26994,13 @@ function cmRenderHomes(){
   // roster names seen on bookings in the last 60 days, to show which booking name each location serves
   var since = new Date(); since.setDate(since.getDate() - 60); since = since.toISOString().slice(0, 10);
   var ownHC = cmOwnHC();
-  var seen = {}; (allData||[]).forEach(function(r){ var c = normCity(r.location); if(ownHC && !tkHCMatch(r.homecare, ownHC)) return; if(r.caregiver && r.date >= since && /^(DXB|AUH|SHJ|RAK|Alain)$/.test(c)) seen[r.caregiver + '|' + c] = 1; });
+  var seen = {}; (allData||[]).forEach(function(r){ var c = normCity(r.location); if(ownHC && !tkHCMatch(r.homecare, ownHC)) return; if(r.caregiver && r.date >= since && /^(DXB|AUH|SHJ|RAK|Alain)$/.test(c)) seen[r.caregiver + '|' + c] = r.homecare || ''; });
   var served = {}, missing = {};
-  Object.keys(seen).forEach(function(k){ var n = k.split('|')[0], c = k.split('|')[1], h = cmHomeFor(n, c); if(h) (served[h.id] = served[h.id] || {})[n] = 1; else missing[n] = 1; });
+  Object.keys(seen).forEach(function(k){ var n = k.split('|')[0], c = k.split('|')[1], h = cmHomeFor(n, c); if(h) (served[h.id] = served[h.id] || {})[n] = 1; else if(!missing[n]) missing[n] = {city:c, hc:seen[k]}; });
   var own = cmOwnHC();
   var ids = Object.keys(_cm.homes).filter(function(id){ var h = _cm.homes[id];
       if(own && h.hc && !tkHCMatch(h.hc, own)) return false;          // a homecare sees only its own caregivers (the location sheet is Shifa's)
-      return !q || [h.name, h.area, h.city, h.match, h.hc].join(' ').toLowerCase().indexOf(q) >= 0; })
+      return !q || [h.name, h.area, h.addr, h.city, h.match, h.hc].join(' ').toLowerCase().indexOf(q) >= 0; })
     .sort(function(a, b){ var x = _cm.homes[a], y = _cm.homes[b]; return String(x.city).localeCompare(String(y.city)) || String(x.name).localeCompare(String(y.name)); });
   var kpi = function(v, l, c){ return '<div class="tk-kpi"><div class="tk-kpi-v" style="color:' + (c||'var(--text)') + '">' + v + '</div><div class="tk-kpi-l">' + l + '</div></div>'; };
   var nm = Object.keys(missing).length;
@@ -26995,15 +27010,46 @@ function cmRenderHomes(){
   document.getElementById('cm-sub').textContent = 'Edit a cell and press Enter to save · "Booking name" fixes a wrong match';
   var cell = function(id, f, v, ph, w){ return '<input class="fb-cell" style="min-width:' + (w||110) + 'px" value="' + E(v||'') + '" placeholder="' + E(ph||'') + '" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="cmSet(\'' + id + '\',\'' + f + '\',this)">'; };
   var hcCol = !own, hcs = hcCol ? cmHCList() : [];
-  document.getElementById('cm-tbl').innerHTML = '<thead><tr>' + (hcCol ? '<th>Homecare</th>' : '') + '<th>City</th><th>Caregiver</th><th>Area</th><th>Pin link</th><th>Lat, lng (for exact map pin)</th><th>Note</th><th>Booking name (optional)</th><th>Matched on bookings</th><th></th></tr></thead><tbody>'
+  document.getElementById('cm-tbl').innerHTML = '<thead><tr>' + (hcCol ? '<th>Homecare</th>' : '') + '<th>City</th><th>Caregiver</th><th>Area</th><th>Address</th><th>Pin link</th><th>Lat, lng (for exact map pin)</th><th>Note</th><th>Booking name (optional)</th><th>Matched on bookings</th><th></th></tr></thead><tbody>'
     + ids.map(function(id){ var h = _cm.homes[id], sv = Object.keys(served[id] || {});
         return '<tr>' + (hcCol ? '<td><select class="fb-cell" style="min-width:90px" onchange="cmSet(\'' + id + '\',\'hc\',this)"><option value="">Not set</option>' + hcs.map(function(c){ return '<option' + (h.hc && tkHCMatch(c, h.hc) ? ' selected' : '') + '>' + E(c) + '</option>'; }).join('') + '</select></td>' : '') + '<td><select class="fb-cell" style="min-width:70px" onchange="cmSet(\'' + id + '\',\'city\',this)">' + ['DXB','AUH','SHJ','RAK','Alain'].map(function(c){ return '<option' + (c === h.city ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></td>'
-          + '<td>' + cell(id, 'name', h.name, '', 120) + '</td><td>' + cell(id, 'area', h.area, 'Area', 150) + '</td><td>' + cell(id, 'pin', h.pin, 'Google Maps link', 170) + (h.pin ? ' <a href="' + E(h.pin) + '" target="_blank" rel="noopener">open</a>' : '') + '</td>'
+          + '<td>' + cell(id, 'name', h.name, '', 120) + '</td><td>' + cell(id, 'area', h.area, 'Area', 150) + '</td><td>' + cell(id, 'addr', h.addr, 'Building, street, area', 200) + '</td><td>' + cell(id, 'pin', h.pin, 'Google Maps link', 170) + (h.pin ? ' <a href="' + E(h.pin) + '" target="_blank" rel="noopener">open</a>' : '') + '</td>'
           + '<td>' + cell(id, 'll', h.ll || (cmLL(h.pin) ? cmLL(h.pin).map(function(v){ return v.toFixed(5); }).join(', ') : ''), '25.2, 55.3', 130) + '</td><td>' + cell(id, 'note', h.note, '', 110) + '</td><td>' + cell(id, 'match', h.match, 'Full name on bookings', 150) + '</td>'
           + '<td style="font-size:11px">' + (sv.length ? E(sv.join(', ')) : '<span style="color:var(--text3)">none in 60 days</span>') + '</td><td><a href="#" style="color:var(--text3)" onclick="event.preventDefault();cmDel(\'' + id + '\')">✕</a></td></tr>'; }).join('')
-    + '<tr class="fb-addrow">' + (hcCol ? '<td><select id="cm-new-hc" class="fb-cell"><option value="">Not set</option>' + hcs.map(function(c){ return '<option>' + E(c) + '</option>'; }).join('') + '</select></td>' : '') + '<td><select id="cm-new-city" class="fb-cell"><option>DXB</option><option>AUH</option><option>SHJ</option><option>RAK</option><option>Alain</option></select></td><td><input id="cm-new-name" class="fb-cell" placeholder="Caregiver name" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td><input id="cm-new-area" class="fb-cell" placeholder="Area"></td><td><input id="cm-new-pin" class="fb-cell" placeholder="Google Maps link" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td colspan="5"><button class="tk-btn pri" onclick="cmAdd()">+ Add location</button></td></tr>'
-    + (nm ? '<tr><td colspan="10" style="font-size:11.5px;color:var(--text2);line-height:1.6"><b>On bookings in the last 60 days but no location:</b> ' + E(Object.keys(missing).sort().join(', ')) + '</td></tr>' : '')
+    + '<tr class="fb-addrow">' + (hcCol ? '<td><select id="cm-new-hc" class="fb-cell"><option value="">Not set</option>' + hcs.map(function(c){ return '<option>' + E(c) + '</option>'; }).join('') + '</select></td>' : '') + '<td><select id="cm-new-city" class="fb-cell"><option>DXB</option><option>AUH</option><option>SHJ</option><option>RAK</option><option>Alain</option></select></td><td><input id="cm-new-name" class="fb-cell" placeholder="Caregiver name" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td><input id="cm-new-area" class="fb-cell" placeholder="Area"></td><td><input id="cm-new-addr" class="fb-cell" placeholder="Address" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td><input id="cm-new-pin" class="fb-cell" placeholder="Google Maps link" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td colspan="5"><button class="tk-btn pri" onclick="cmAdd()">+ Add location</button></td></tr>'
+    + (nm ? '<tr><td colspan="' + (hcCol ? 12 : 11) + '" style="font-size:12px;font-weight:700;background:var(--bg3);padding:10px 12px">Caregivers on bookings (last 60 days) without a location · type the address next to the name and press Enter</td></tr>'
+      + Object.keys(missing).sort().filter(function(n){ return !q || n.toLowerCase().indexOf(q) >= 0; }).map(function(n){ var mi = missing[n], k = encodeURIComponent(n) + '\',\'' + mi.city + '\',\'' + encodeURIComponent(mi.hc || '');
+          var nc = function(f, ph, w){ return '<input class="fb-cell" style="min-width:' + w + 'px;border-color:var(--border)" placeholder="' + ph + '" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="cmSetNew(\'' + k + '\',\'' + f + '\',this)">'; };
+          return '<tr>' + (hcCol ? '<td style="font-size:11px">' + E(mi.hc || '') + '</td>' : '') + '<td>' + E(mi.city) + '</td><td><b>' + E(n) + '</b></td><td>' + nc('area', 'Area', 130) + '</td><td>' + nc('addr', 'Building, street, area', 200) + '</td><td>' + nc('pin', 'Google Maps link', 160) + '</td><td>' + nc('ll', '25.2, 55.3', 110) + '</td><td>' + nc('note', '', 100) + '</td><td colspan="3"></td></tr>'; }).join('') : '')
     + '</tbody>';
+}
+// first field typed for a caregiver who has no location yet creates the record (matched to the booking name)
+async function cmSetNew(name, city, hc, f, el){
+  name = decodeURIComponent(name); hc = decodeURIComponent(hc || '');
+  var id = cmId(name, city);
+  if(!_cm.homes[id]){ try{ await cmPut(id, {hc:cmOwnHC() || hc, name:name, city:city, area:'', addr:'', pin:'', ll:'', note:'', match:name, by:(_session && _session.username) || '', at:new Date().toISOString()}); }
+    catch(e){ el.style.borderColor = 'rgba(248,81,73,.6)'; tkToast('Could not save: ' + (e && e.message || e)); return; } }
+  return cmSet(id, f, el);
+}
+// add or edit a caregiver's address from the day plan
+function cmAddrOpen(i){
+  var x = _cm.rows[i]; if(!x) return; var h = x.home || {};
+  _cm.edit = {id:x.home ? x.home.id : cmId(x.cg, x.city), cg:x.cg, hc:x.hc, isNew:!x.home};
+  document.getElementById('cm-a-title').textContent = (x.home ? 'Edit location · ' : 'Add address · ') + x.cg;
+  document.getElementById('cm-a-city').value = h.city || cmCityTag(x.cg) || x.city || 'DXB';
+  [['area','area'],['addr','addr'],['pin','pin'],['ll','ll'],['note','note']].forEach(function(f){ document.getElementById('cm-a-' + f[0]).value = h[f[1]] || ''; });
+  document.getElementById('cm-a-msg').textContent = '';
+  document.getElementById('cm-addr').classList.add('show'); setTimeout(function(){ document.getElementById('cm-a-addr').focus(); }, 50);
+}
+function cmCityTag(n){ return /\bauh\b/i.test(n) ? 'AUH' : /\bshj\b/i.test(n) ? 'SHJ' : /\bdxb\b/i.test(n) ? 'DXB' : ''; }
+function cmAddrClose(){ document.getElementById('cm-addr').classList.remove('show'); }
+async function cmAddrSave(){
+  var e = _cm.edit, g = function(f){ return document.getElementById('cm-a-' + f).value.trim(); };
+  if(!g('addr') && !g('area') && !g('pin') && !g('ll')){ document.getElementById('cm-a-msg').textContent = 'Type the address, area or a map link.'; return; }
+  var old = _cm.homes[e.id], v = Object.assign({}, old || {name:e.cg, match:e.cg, hc:cmOwnHC() || e.hc || ''},
+    {city:g('city'), area:g('area'), addr:g('addr'), pin:g('pin'), ll:g('ll'), note:g('note'), by:(_session && _session.username) || '', at:new Date().toISOString()});
+  try{ await cmPut(e.id, v); cmAddrClose(); cmRender(); tkToast('Location saved for ' + e.cg); }
+  catch(err){ document.getElementById('cm-a-msg').textContent = 'Could not save: ' + (err && err.message || err); }
 }
 function cmId(name, city){ return 'h_' + String(city||'').toLowerCase() + '_' + String(name||'').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80); }
 async function cmPut(id, v){ if(!_db) await initFirebase(); if(!_db) throw new Error('database not available'); await _db.collection('valeo_cg_homes').doc(id).set(v); _cm.homes[id] = v; }
@@ -27014,7 +27060,7 @@ async function cmSet(id, f, el){
 async function cmAdd(){
   var g = function(i){ return document.getElementById(i).value.trim(); }, n = g('cm-new-name'), c = g('cm-new-city');
   if(!n) return tkToast('Type the caregiver name');
-  try{ await cmPut(cmId(n, c), {hc:cmOwnHC() || (document.getElementById('cm-new-hc') ? document.getElementById('cm-new-hc').value : ''), name:n, city:c, area:g('cm-new-area'), pin:g('cm-new-pin'), ll:'', note:'', match:'', by:(_session && _session.username) || '', at:new Date().toISOString()}); cmRender(); tkToast('Location added'); }
+  try{ await cmPut(cmId(n, c), {addr:g('cm-new-addr'), hc:cmOwnHC() || (document.getElementById('cm-new-hc') ? document.getElementById('cm-new-hc').value : ''), name:n, city:c, area:g('cm-new-area'), pin:g('cm-new-pin'), ll:'', note:'', match:'', by:(_session && _session.username) || '', at:new Date().toISOString()}); cmRender(); tkToast('Location added'); }
   catch(e){ tkToast('Could not save: ' + (e && e.message || e)); }
 }
 async function cmDel(id){ var h = _cm.homes[id]; if(!h || !confirm('Remove the location of ' + h.name + '?')) return;
@@ -27060,7 +27106,7 @@ async function cmPasteSave(){
 }
 function cmExport(){
   if(typeof XLSX === 'undefined'){ alert('Excel export is not available right now.'); return; }
-  var ds = document.getElementById('cm-date').value, rows = _cm.rows.map(function(x, i){ return [i + 1, ds, x.pkg, x.cg, x.hc, x.home ? [x.home.area, CM_CITY[x.home.city] || x.home.city].filter(Boolean).join(', ') : '', x.hpin || '', x.client, x.oid, x.caddr, x.cmap, x.pick, (x.start||'') + (x.end ? '–' + x.end : ''), x.rel, cmRoute(x)]; });
+  var ds = document.getElementById('cm-date').value, rows = _cm.rows.map(function(x, i){ return [i + 1, ds, x.pkg, x.cg, x.hc, x.home ? [x.home.addr, x.home.area, CM_CITY[x.home.city] || x.home.city].filter(Boolean).join(', ') : '', x.hpin || '', x.client, x.oid, x.caddr, x.cmap, x.pick, (x.start||'') + (x.end ? '–' + x.end : ''), x.rel, cmRoute(x)]; });
   var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['#','Date','Package','Caregiver','Homecare','Caregiver location','Caregiver pin','Client','Order #','Client location','Client map','Pickup','Shift','Release','Directions']].concat(rows)), 'Day plan');
   XLSX.writeFile(wb, 'valeo-day-plan-' + ds + '.xlsx');
