@@ -11325,6 +11325,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
  <div class="tk-modal-box" style="max-width:620px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:15px;font-weight:700">Paste caregiver locations</div><button class="tk-x" style="font-size:20px" onclick="cmPasteClose()">✕</button></div>
   <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:8px">Open the Google Sheet "Caregiver locations", select everything (Ctrl+A), copy (Ctrl+C) and paste here (Ctrl+V). Columns: caregiver, area, pin link, note. Rows such as DUBAI, AUH Cgs and SHJ set the city for the caregivers under them. Existing caregivers are updated, new ones added; nothing is deleted.</div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text2);margin-bottom:8px" id="cm-paste-hc-wrap">Homecare of these caregivers <select id="cm-paste-hc" class="tk-inp"></select></label>
   <textarea id="cm-paste-txt" class="tk-inp" rows="10" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:11px" placeholder="Paste the sheet here"></textarea>
   <div id="cm-paste-msg" style="font-size:11px;margin-top:6px"></div>
   <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><button class="tk-btn" onclick="cmPasteClose()">Cancel</button><button class="tk-btn pri" id="cm-paste-btn" onclick="cmPasteSave()">Import</button></div>
@@ -13677,8 +13678,8 @@ function switchTab(tab){
   if(tab==='calendar') tab='roster';   // Calendar tab removed
   // HC partner accounts: Calendar + Roster only
   if(tab==='transport'&&!trCanSee()){alert('Access restricted');return;}
-  if(tab==='cgmap'&&!(_session&&_session.role==='master')){alert('Access restricted');return;}
-  if(_session&&_session.role==='hc'&&tab!=='calendar'&&tab!=='roster'&&tab!=='complaints'&&tab!=='tickets'&&tab!=='leave'&&tab!=='avail'&&tab!=='ops'&&tab!=='openorders'&&tab!=='unassigned'&&!(tab==='transport'&&trIsShifa())&&!(tab==='visa'&&trIsShifa())&&tab!=='feedback'){alert('Access restricted');return;}
+  if(tab==='cgmap'&&!cmCanSee()){alert('Access restricted');return;}
+  if(_session&&_session.role==='hc'&&tab!=='calendar'&&tab!=='roster'&&tab!=='complaints'&&tab!=='tickets'&&tab!=='leave'&&tab!=='avail'&&tab!=='ops'&&tab!=='openorders'&&tab!=='unassigned'&&!(tab==='transport'&&trIsShifa())&&!(tab==='visa'&&trIsShifa())&&tab!=='feedback'&&!(tab==='cgmap'&&trIsShifa())){alert('Access restricted');return;}
   // Client accounts (e.g. Mumzworld): their own order list + tickets only
   if(_session&&_session.role==='client'&&tab!=='mumz'&&tab!=='tickets'){alert('Access restricted');return;}
   if(tab==='openorders'&&_session&&_session.role==='client'){alert('Access restricted');return;}
@@ -21207,7 +21208,7 @@ function applySessionUI(){
   var _ocb=document.getElementById('oc-btn'); if(_ocb) _ocb.style.display=(_session.role==='master')?'':'none';
   if(_session.role==='hc'){
     var _shifa=trIsShifa();
-    document.querySelectorAll('.main-tab').forEach(function(t){var txt=t.textContent.trim();if(!txt.includes('Calendar')&&!txt.includes('Roster')&&!txt.includes('Complaint')&&!txt.includes('Tickets')&&!txt.includes('Leave Applications')&&!txt.includes('Operations')&&!txt.includes('Open Orders')&&!txt.includes('Caregiver Feedback')&&!txt.includes('Unassigned Orders')&&!(_shifa&&txt.includes('Transport Charges'))&&!(_shifa&&txt.includes('Shifa Visa Status')))t.style.display='none';});
+    document.querySelectorAll('.main-tab').forEach(function(t){var txt=t.textContent.trim();if(!txt.includes('Calendar')&&!txt.includes('Roster')&&!txt.includes('Complaint')&&!txt.includes('Tickets')&&!txt.includes('Leave Applications')&&!txt.includes('Operations')&&!txt.includes('Open Orders')&&!txt.includes('Caregiver Feedback')&&!txt.includes('Unassigned Orders')&&!(_shifa&&txt.includes('Transport Charges'))&&!(_shifa&&txt.includes('Shifa Visa Status'))&&!(_shifa&&txt.includes('Daily Map')))t.style.display='none';});
     // hide "Add Caregiver" but keep the Leave Report / Complaint exports available
     document.querySelectorAll('.add-cg-btn').forEach(function(ab){ if(!ab.classList.contains('lr-open-btn')) ab.style.display='none'; });
   }
@@ -26804,6 +26805,8 @@ async function vsImport(staff, visa){
 }
 // ═════════ DAILY MAP: each day's bookings with caregiver home, client location, pickup and release time ═════════
 // valeo_cg_homes/{id}: {name, city (DXB/AUH/SHJ), area, pin, ll ("lat, lng"), note, match (roster name, optional)}
+function cmCanSee(){ return !!(_session && (_session.role === 'master' || trIsShifa())); }
+function cmOwnHC(){ return (_session && _session.role === 'hc') ? tkSessionHC() : ''; }
 var _cm = {homes:{}, loaded:false, view:'day', map:null, layer:null, rows:[], geo:null, gq:[], gbusy:false};
 async function cmInit(){
   var d = document.getElementById('cm-date'); if(!d.value) d.value = dyToday();
@@ -26975,10 +26978,14 @@ function cmRenderHomes(){
   var E = tkEsc, q = (document.getElementById('cm-q').value||'').toLowerCase().trim();
   // roster names seen on bookings in the last 60 days, to show which booking name each location serves
   var since = new Date(); since.setDate(since.getDate() - 60); since = since.toISOString().slice(0, 10);
-  var seen = {}; (allData||[]).forEach(function(r){ var c = normCity(r.location); if(r.caregiver && r.date >= since && /^(DXB|AUH|SHJ|RAK|Alain)$/.test(c)) seen[r.caregiver + '|' + c] = 1; });
+  var ownHC = cmOwnHC();
+  var seen = {}; (allData||[]).forEach(function(r){ var c = normCity(r.location); if(ownHC && !tkHCMatch(r.homecare, ownHC)) return; if(r.caregiver && r.date >= since && /^(DXB|AUH|SHJ|RAK|Alain)$/.test(c)) seen[r.caregiver + '|' + c] = 1; });
   var served = {}, missing = {};
   Object.keys(seen).forEach(function(k){ var n = k.split('|')[0], c = k.split('|')[1], h = cmHomeFor(n, c); if(h) (served[h.id] = served[h.id] || {})[n] = 1; else missing[n] = 1; });
-  var ids = Object.keys(_cm.homes).filter(function(id){ var h = _cm.homes[id]; return !q || [h.name, h.area, h.city, h.match].join(' ').toLowerCase().indexOf(q) >= 0; })
+  var own = cmOwnHC();
+  var ids = Object.keys(_cm.homes).filter(function(id){ var h = _cm.homes[id];
+      if(own && h.hc && !tkHCMatch(h.hc, own)) return false;          // a homecare sees only its own caregivers (the location sheet is Shifa's)
+      return !q || [h.name, h.area, h.city, h.match, h.hc].join(' ').toLowerCase().indexOf(q) >= 0; })
     .sort(function(a, b){ var x = _cm.homes[a], y = _cm.homes[b]; return String(x.city).localeCompare(String(y.city)) || String(x.name).localeCompare(String(y.name)); });
   var kpi = function(v, l, c){ return '<div class="tk-kpi"><div class="tk-kpi-v" style="color:' + (c||'var(--text)') + '">' + v + '</div><div class="tk-kpi-l">' + l + '</div></div>'; };
   var nm = Object.keys(missing).length;
@@ -26987,14 +26994,15 @@ function cmRenderHomes(){
   document.getElementById('cm-title').textContent = 'Caregiver locations · ' + ids.length;
   document.getElementById('cm-sub').textContent = 'Edit a cell and press Enter to save · "Booking name" fixes a wrong match';
   var cell = function(id, f, v, ph, w){ return '<input class="fb-cell" style="min-width:' + (w||110) + 'px" value="' + E(v||'') + '" placeholder="' + E(ph||'') + '" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="cmSet(\'' + id + '\',\'' + f + '\',this)">'; };
-  document.getElementById('cm-tbl').innerHTML = '<thead><tr><th>City</th><th>Caregiver</th><th>Area</th><th>Pin link</th><th>Lat, lng (for exact map pin)</th><th>Note</th><th>Booking name (optional)</th><th>Matched on bookings</th><th></th></tr></thead><tbody>'
+  var hcCol = !own, hcs = hcCol ? cmHCList() : [];
+  document.getElementById('cm-tbl').innerHTML = '<thead><tr>' + (hcCol ? '<th>Homecare</th>' : '') + '<th>City</th><th>Caregiver</th><th>Area</th><th>Pin link</th><th>Lat, lng (for exact map pin)</th><th>Note</th><th>Booking name (optional)</th><th>Matched on bookings</th><th></th></tr></thead><tbody>'
     + ids.map(function(id){ var h = _cm.homes[id], sv = Object.keys(served[id] || {});
-        return '<tr><td><select class="fb-cell" style="min-width:70px" onchange="cmSet(\'' + id + '\',\'city\',this)">' + ['DXB','AUH','SHJ','RAK','Alain'].map(function(c){ return '<option' + (c === h.city ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></td>'
+        return '<tr>' + (hcCol ? '<td><select class="fb-cell" style="min-width:90px" onchange="cmSet(\'' + id + '\',\'hc\',this)"><option value="">Not set</option>' + hcs.map(function(c){ return '<option' + (h.hc && tkHCMatch(c, h.hc) ? ' selected' : '') + '>' + E(c) + '</option>'; }).join('') + '</select></td>' : '') + '<td><select class="fb-cell" style="min-width:70px" onchange="cmSet(\'' + id + '\',\'city\',this)">' + ['DXB','AUH','SHJ','RAK','Alain'].map(function(c){ return '<option' + (c === h.city ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></td>'
           + '<td>' + cell(id, 'name', h.name, '', 120) + '</td><td>' + cell(id, 'area', h.area, 'Area', 150) + '</td><td>' + cell(id, 'pin', h.pin, 'Google Maps link', 170) + (h.pin ? ' <a href="' + E(h.pin) + '" target="_blank" rel="noopener">open</a>' : '') + '</td>'
           + '<td>' + cell(id, 'll', h.ll || (cmLL(h.pin) ? cmLL(h.pin).map(function(v){ return v.toFixed(5); }).join(', ') : ''), '25.2, 55.3', 130) + '</td><td>' + cell(id, 'note', h.note, '', 110) + '</td><td>' + cell(id, 'match', h.match, 'Full name on bookings', 150) + '</td>'
           + '<td style="font-size:11px">' + (sv.length ? E(sv.join(', ')) : '<span style="color:var(--text3)">none in 60 days</span>') + '</td><td><a href="#" style="color:var(--text3)" onclick="event.preventDefault();cmDel(\'' + id + '\')">✕</a></td></tr>'; }).join('')
-    + '<tr class="fb-addrow"><td><select id="cm-new-city" class="fb-cell"><option>DXB</option><option>AUH</option><option>SHJ</option><option>RAK</option><option>Alain</option></select></td><td><input id="cm-new-name" class="fb-cell" placeholder="Caregiver name" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td><input id="cm-new-area" class="fb-cell" placeholder="Area"></td><td><input id="cm-new-pin" class="fb-cell" placeholder="Google Maps link" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td colspan="5"><button class="tk-btn pri" onclick="cmAdd()">+ Add location</button></td></tr>'
-    + (nm ? '<tr><td colspan="9" style="font-size:11.5px;color:var(--text2);line-height:1.6"><b>On bookings in the last 60 days but no location:</b> ' + E(Object.keys(missing).sort().join(', ')) + '</td></tr>' : '')
+    + '<tr class="fb-addrow">' + (hcCol ? '<td><select id="cm-new-hc" class="fb-cell"><option value="">Not set</option>' + hcs.map(function(c){ return '<option>' + E(c) + '</option>'; }).join('') + '</select></td>' : '') + '<td><select id="cm-new-city" class="fb-cell"><option>DXB</option><option>AUH</option><option>SHJ</option><option>RAK</option><option>Alain</option></select></td><td><input id="cm-new-name" class="fb-cell" placeholder="Caregiver name" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td><input id="cm-new-area" class="fb-cell" placeholder="Area"></td><td><input id="cm-new-pin" class="fb-cell" placeholder="Google Maps link" onkeydown="if(event.key===\'Enter\')cmAdd()"></td><td colspan="5"><button class="tk-btn pri" onclick="cmAdd()">+ Add location</button></td></tr>'
+    + (nm ? '<tr><td colspan="10" style="font-size:11.5px;color:var(--text2);line-height:1.6"><b>On bookings in the last 60 days but no location:</b> ' + E(Object.keys(missing).sort().join(', ')) + '</td></tr>' : '')
     + '</tbody>';
 }
 function cmId(name, city){ return 'h_' + String(city||'').toLowerCase() + '_' + String(name||'').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80); }
@@ -27006,12 +27014,17 @@ async function cmSet(id, f, el){
 async function cmAdd(){
   var g = function(i){ return document.getElementById(i).value.trim(); }, n = g('cm-new-name'), c = g('cm-new-city');
   if(!n) return tkToast('Type the caregiver name');
-  try{ await cmPut(cmId(n, c), {name:n, city:c, area:g('cm-new-area'), pin:g('cm-new-pin'), ll:'', note:'', match:'', by:(_session && _session.username) || '', at:new Date().toISOString()}); cmRender(); tkToast('Location added'); }
+  try{ await cmPut(cmId(n, c), {hc:cmOwnHC() || (document.getElementById('cm-new-hc') ? document.getElementById('cm-new-hc').value : ''), name:n, city:c, area:g('cm-new-area'), pin:g('cm-new-pin'), ll:'', note:'', match:'', by:(_session && _session.username) || '', at:new Date().toISOString()}); cmRender(); tkToast('Location added'); }
   catch(e){ tkToast('Could not save: ' + (e && e.message || e)); }
 }
 async function cmDel(id){ var h = _cm.homes[id]; if(!h || !confirm('Remove the location of ' + h.name + '?')) return;
   try{ await _db.collection('valeo_cg_homes').doc(id).delete(); delete _cm.homes[id]; cmRender(); }catch(e){ tkToast('Could not remove: ' + (e && e.message || e)); } }
-function cmPasteOpen(){ document.getElementById('cm-paste-txt').value = ''; document.getElementById('cm-paste-msg').textContent = ''; document.getElementById('cm-paste').classList.add('show'); setTimeout(function(){ document.getElementById('cm-paste-txt').focus(); }, 50); }
+function cmHCList(){ var a = []; (typeof tkHomecares === 'function' ? tkHomecares() : []).forEach(function(h){ if(!a.some(function(x){ return tkHCMatch(x, h); })) a.push(h); }); return a.sort(); }
+function cmPasteOpen(){
+  var own = cmOwnHC(), sel = document.getElementById('cm-paste-hc');
+  sel.innerHTML = own ? '<option>' + tkEsc(own) + '</option>' : '<option value="">Not set</option>' + cmHCList().map(function(h){ return '<option' + (/shifa/i.test(h) ? ' selected' : '') + '>' + tkEsc(h) + '</option>'; }).join('');
+  sel.disabled = !!own;
+  document.getElementById('cm-paste-txt').value = ''; document.getElementById('cm-paste-msg').textContent = ''; document.getElementById('cm-paste').classList.add('show'); setTimeout(function(){ document.getElementById('cm-paste-txt').focus(); }, 50); }
 function cmPasteClose(){ document.getElementById('cm-paste').classList.remove('show'); }
 function cmParse(txt){
   var city = 'DXB', out = [];
@@ -27038,7 +27051,7 @@ async function cmPasteSave(){
   try{
     for(var i = 0; i < list.length; i++){
       var x = list[i], id = cmId(x.name, x.city), old = _cm.homes[id];
-      var v = Object.assign({}, old || {match:''}, {name:x.name, city:x.city, area:x.area || (old && old.area) || '', pin:x.pin || (old && old.pin) || '', ll:x.ll || (old && old.ll) || '', note:x.note || (old && old.note) || '', by:(_session && _session.username) || '', at:new Date().toISOString()});
+      var v = Object.assign({}, old || {match:''}, {hc:document.getElementById('cm-paste-hc').value || (old && old.hc) || '', name:x.name, city:x.city, area:x.area || (old && old.area) || '', pin:x.pin || (old && old.pin) || '', ll:x.ll || (old && old.ll) || '', note:x.note || (old && old.note) || '', by:(_session && _session.username) || '', at:new Date().toISOString()});
       await cmPut(id, v); old ? upd++ : added++;
     }
     cmPasteClose(); cmRender(); tkToast('Imported ' + added + ' new, updated ' + upd);
