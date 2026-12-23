@@ -22720,7 +22720,30 @@ function getLC(cg, hc){
   return s;
 }
 function getCGJoin(cg, hc){ return getLC(cg,hc).start_date || ''; }
-function getCGExit(cg, hc){ return getLC(cg,hc).exit_date  || ''; }
+// Latest real duty (NURSE ASSIGNED / COMPLETED) per "caregiver|homecare", from the portal data.
+var _lastDutyCache = {src:null, n:-1, map:{}};
+function cgLastDuty(cg, hc){
+  var src = (typeof rawData !== 'undefined' && Array.isArray(rawData)) ? rawData : [];
+  if(_lastDutyCache.src !== src || _lastDutyCache.n !== src.length){
+    var m = {};
+    src.forEach(function(r){
+      if(!r || !r.caregiver || !r.date) return;
+      var k = String(r.caregiver).trim().toLowerCase() + '|' + String(r.homecare||'').trim().toLowerCase();
+      if(!m[k] || r.date > m[k]) m[k] = r.date;
+    });
+    _lastDutyCache = {src:src, n:src.length, map:m};
+  }
+  return _lastDutyCache.map[String(cg||'').trim().toLowerCase() + '|' + String(hc||'').trim().toLowerCase()] || '';
+}
+// The exit date saved on the caregiver, even if they came back.
+function getCGExitRaw(cg, hc){ return getLC(cg,hc).exit_date || ''; }
+// A caregiver who is booked again on/after their exit date has come back:
+// the old exit no longer applies, so their new bookings stay visible.
+function getCGExit(cg, hc){
+  var x = getCGExitRaw(cg, hc);
+  if(x){ var ld = cgLastDuty(cg, hc); if(ld && ld >= x) return ''; }
+  return x;
+}
 function getCGPauses(cg, hc){ var p = getLC(cg,hc).pauses; return Array.isArray(p)?p:[]; }
 function hasLifecycle(cg, hc){
   return !!(getCGJoin(cg,hc) || getCGExit(cg,hc) || getCGPauses(cg,hc).length);
