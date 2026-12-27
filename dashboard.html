@@ -11215,7 +11215,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
    <b style="color:var(--text2)">Order</b> = a parent order (Cart_Order_ID); its revenue is the sum of Final_Price of its child orders (cancelled and temp children left out).
    <b style="color:var(--text2)">Month</b> = Order_Date, when the order was placed — not when the service runs (the P&amp;L uses service dates).
    <b style="color:var(--text2)">New / Repeat</b> = Type_Of_User on the order. <b style="color:var(--text2)">Customers</b> = distinct customers (phone, else email, else name).
-   <b style="color:var(--text2)">Mumzworld</b> = B2B Client Name Mumzworld; <b style="color:var(--text2)">Other B2B</b> = other B2B partners (e.g. Urban Company); <b style="color:var(--text2)">Direct</b> = everything else.
+   <b style="color:var(--text2)">Mumzworld</b> = B2B Client Name Mumzworld, or a Mumzworld customer email/name (older bookings made before the B2B field existed, e.g. "Shady Mumzworld"); <b style="color:var(--text2)">Other B2B</b> = other B2B partners (e.g. Urban Company); <b style="color:var(--text2)">Direct</b> = everything else.
    Counted statuses: every order status except Cancelled and Temp orders (Created, Order Confirmed, HC Assigned, HC Unassigned, Nurse Assigned, Completed).
   </div>
  </div>
@@ -24236,6 +24236,9 @@ function odFmtD(ds){ return parseInt(ds.slice(8)) + ' ' + MONTHS[+ds.slice(5,7)-
 function odChannel(r){
   var c = String(r['B2B Client Name']||'').toLowerCase();
   if(/mumz/.test(c)) return 'mumz';
+  // Before the portal had a B2B Client field, Mumzworld bookings were made under a
+  // placeholder customer (e.g. "Shady Mumzworld", with a mumzworld email) — count those too.
+  if(/mumzworld/i.test(String(r['Email']||'')) || /mumzworld/i.test(String(r['User Name']||''))) return 'mumz';
   if(c || /^b2b$/i.test(String(r['B2B Flag']||'').trim())) return 'b2b';
   return 'direct';
 }
