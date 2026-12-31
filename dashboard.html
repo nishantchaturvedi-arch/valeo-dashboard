@@ -10137,7 +10137,7 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
     <div class="tk-scroll" style="max-height:600px;overflow:auto"><table class="tk-tbl od-tbl" id="ut-cg-tbl"></table></div></div>
    <div style="font-size:11px;color:var(--text3);line-height:1.7;padding:2px 4px 16px">
     Same calculation as the Roster. <b style="color:var(--text2)">Utilisation</b> = hours served on Valeo bookings ÷ available hours, for <b style="color:var(--text2)">exclusive caregivers only</b> (non-exclusive caregivers are shared with the homecare and paid per booked hour, so they show hours served, no %).
-    <b style="color:var(--text2)">Available hours</b> = 288 h a month, pro rata from the caregiver's start date (joining date, or first order) to the end date, minus pauses and days busy with the homecare's own client; sick, leave and week-off days stay available.
+    <b style="color:var(--text2)">Available hours</b> = 288 h a month, pro rata from the caregiver's start date (joining date, or first order) to the end date, minus pauses and days busy with the homecare's own client; day offs, week offs, sick days, paid / unpaid leave and public holidays are not available. Each working day is worth 12 h, capped at the 288 h pro rata.
     <b style="color:var(--text2)">Hours served</b> from the package (e.g. "12 hours") or the manual booking's times. Capped at 100% per group.
    </div>
   </div>
@@ -13312,6 +13312,7 @@ function renderAnalyticsData(){
     if(hrs>0) cgMap[r.caregiver]=(cgMap[r.caregiver]||0)+hrs;
   });
   const MAX_MONTH_HRS = 288;
+  window._prIdx = rosterDayIndex(); window._prWo = rosterWoLookup();
   // Build weighted cgS: each CG gets max hours based on their start date in this period
   const cgS = Object.entries(cgMap).map(function(e){
     var cg=e[0], hrs=e[1];
@@ -13321,6 +13322,7 @@ function renderAnalyticsData(){
     var pct = Math.min(Math.round((hrs/maxHrs)*100), 100);
     return [cg, hrs, maxHrs, pct, hc, pr];  // [name, hrs, maxHrs, pct, hc, proRata]
   }).sort(function(a,b){return b[3]-a[3];}); // sort by pct desc
+  window._prIdx = null; window._prWo = null;
   window._cgS_full = cgS;
   const maxCG = MAX_MONTH_HRS;
 
@@ -20314,7 +20316,7 @@ function rosterUtilCell(c){
   if(!c.cap) return '<span class="r-util na" title="No available hours in this range">—</span>';
   var p=Math.min(Math.round(c.hrs/c.cap*100),100), cls=p>=70?'hi':p>=40?'mid':'lo';
   var pr=(c.days && c.avail<c.days) ? ' · pro rata '+c.avail+' of '+c.days+' days'+(c._part?' (exclusive on '+c._part+' of them)':'') : '';
-  return '<span class="r-util '+cls+'" title="Utilisation: '+Math.round(c.hrs)+'h worked of '+Math.round(c.cap)+'h available'+pr+'. Capacity is 288h a month per caregiver, counted only from their start date to their end date (pauses excluded); sick, leave and week-off days count as available.">'+p+'%'+(pr?'<sup>pr</sup>':'')+'</span>';
+  return '<span class="r-util '+cls+'" title="Utilisation: '+Math.round(c.hrs)+'h worked of '+Math.round(c.cap)+'h available'+pr+'. Capacity is 288h a month per caregiver, counted only from their start date to their end date (pauses excluded); day offs, week offs, sick days, leave and public holidays are not available (12h per working day, capped at the 288h pro rata).">'+p+'%'+(pr?'<sup>pr</sup>':'')+'</span>';
 }
 function toggleShowExited(){
   rosterShowExited=!rosterShowExited;
@@ -22807,8 +22809,14 @@ function getCGProRata(cg, hc){
   var span  = Math.floor((new Date(to+'T12:00:00') - new Date(from+'T12:00:00'))/86400000) + 1;
   var days  = cgActiveDaysBetween(cg, hc, from, to);
   var perDay = 288 / dim;                      // ≈9.3h of sellable capacity per calendar day
-  return { days: days, span: Math.max(span,0), dim: dim,
-           maxHrs: Math.max(Math.round(perDay*days), 1),
+  // Day offs, week offs, sick days, leave and holidays are not available hours
+  var unav = 0, _idx = window._prIdx || rosterDayIndex(), _wo = window._prWo || rosterWoLookup();
+  for(var _d = new Date(from+'T12:00:00'), _e = new Date(to+'T12:00:00'); _d <= _e; _d.setDate(_d.getDate()+1)){
+    var _ds = _d.getFullYear()+'-'+pad(_d.getMonth()+1)+'-'+pad(_d.getDate());
+    if(ROSTER_UNAVAIL[rosterDay(cg, hc, _ds, _idx, _wo).code]) unav++;
+  }
+  return { days: days, span: Math.max(span,0), dim: dim, unav: unav,
+           maxHrs: Math.max(Math.round(Math.min(perDay*days, 12*(days-unav))), 1),
            full: days >= span && span > 0 };
 }
 function getCGMaxHrs(cg, hc){ return getCGProRata(cg,hc).maxHrs; }
@@ -23111,6 +23119,8 @@ function rosterMonthCounts(cg, hc, y, m, idx, wo){
 }
 // day counts over any list of dates. avail = days the caregiver could work
 // (not before joining, after leaving or on pause) — the base for utilisation.
+// Roster codes that are NOT available hours (rest days and leave)
+var ROSTER_UNAVAIL = {off:1, weekoff:1, sick:1, paid:1, unpaid:1, holiday:1};
 function rosterRangeCounts(cg, hc, dates, idx, wo){
   idx = idx || rosterDayIndex();
   wo  = wo  || rosterWoLookup();
@@ -23118,6 +23128,7 @@ function rosterRangeCounts(cg, hc, dates, idx, wo){
   var c = {duty:0, manual:0, dayoff:0, weekoff:0, sick:0, paid:0, unpaid:0, holiday:0, cancelled:0, pause:0, hcbusy:0, worked:0, avail:0, hrs:0, cap:0, capPaid:0, days:dates.length,
            exDays:0, exAvail:0, exHrs:0, exCap:0, exCapPaid:0};
   var _exOn = exDayTester(cg, hc);
+  var _capF = 0, _exCapF = 0, _work = 0, _exWork = 0;
   for(var i=0; i<dates.length; i++){
     var ds = dates[i];
     var r  = rosterDay(cg, hc, ds, idx, wo);
@@ -23126,7 +23137,10 @@ function rosterRangeCounts(cg, hc, dates, idx, wo){
       c.capPaid += rosterCapPerDay(ds);       // what an exclusive CG is paid for
       if(_xd) c.exCapPaid += rosterCapPerDay(ds);
       if(r.code === 'hcbusy'){ c.hcbusy++; }  // with the homecare's own client: not available to Valeo
-      else { c.avail++; c.cap += rosterCapPerDay(ds); if(_xd){ c.exAvail++; c.exCap += rosterCapPerDay(ds); } }   // sick, leave and week-off days stay in capacity
+      else {
+        c.avail++; _capF += rosterCapPerDay(ds); if(_xd){ c.exAvail++; _exCapF += rosterCapPerDay(ds); }
+        if(!ROSTER_UNAVAIL[r.code]){ _work++; if(_xd) _exWork++; }   // day off / week off / sick / leave / holiday: not available
+      }
     }
     if(r.code === 'duty' || r.code === 'manual'){ var _h = rosterDayHours(r); c.hrs += _h; if(_xd) c.exHrs += _h; }
     switch(r.code){
@@ -23142,6 +23156,8 @@ function rosterRangeCounts(cg, hc, dates, idx, wo){
       case 'pause':     c.pause++;     break;
     }
   }
+  // Available hours = 12h per working day, capped at the 288h-a-month pro rata
+  c.cap = Math.min(_capF, 12*_work); c.exCap = Math.min(_exCapF, 12*_exWork); c.workDays = _work;
   c.off   = c.dayoff + c.weekoff;              // rest days
   c.leave = c.sick + c.paid + c.unpaid + c.holiday;  // leave days
   return c;
