@@ -691,6 +691,16 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-
 .fb-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
 .fb-pill.c{background:rgba(248,81,73,.14);color:#f85149}.fb-pill.a{background:rgba(63,185,80,.15);color:#3fb950}
 .fb-pill.minor{background:rgba(245,158,11,.15);color:#f59e0b}.fb-pill.major{background:rgba(248,81,73,.14);color:#f87171}.fb-pill.critical{background:#f85149;color:#fff}
+.fb-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.fb-file{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg3);font-size:11px;color:var(--text2);cursor:pointer;max-width:220px}
+.fb-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-thumb{width:84px;height:84px;border-radius:8px;border:1px solid var(--border);background:var(--bg3) center/cover no-repeat;cursor:pointer;display:inline-grid;place-items:center;font-size:11px;color:var(--text2);text-align:center;overflow:hidden}
+.fb-hc-row{cursor:pointer}.fb-hc-row:hover td{background:rgba(47,129,247,.07)}
+.fb-ent{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--bg2)}
+.fb-ent-h{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;margin-bottom:4px}
+.fb-hc-tabs{display:flex;gap:6px;margin:8px 0 10px;flex-wrap:wrap}
+.fb-hc-tabs button{padding:5px 12px;border:1px solid var(--border);border-radius:999px;background:var(--bg3);color:var(--text2);font-size:12px;cursor:pointer}
+.fb-hc-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .fb-grade{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;font-weight:800;font-size:14px}
 .fb-grade.A{background:rgba(63,185,80,.18);color:#3fb950}.fb-grade.B{background:rgba(47,129,247,.16);color:#2f81f7}.fb-grade.C{background:rgba(245,158,11,.18);color:#f59e0b}.fb-grade.D{background:rgba(248,81,73,.18);color:#f85149}
 .fb-bar{height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;min-width:80px}.fb-bar span{display:block;height:100%}
@@ -11386,8 +11396,18 @@ body.dragging .cal-cell .cal-ev{pointer-events:none;}
    <label>Order # (optional)<input id="fb-order" class="tk-inp" type="text"></label>
   </div>
   <label style="display:grid;gap:4px;font-size:12px;color:var(--text2);margin-top:10px">Feedback (in your own words)<textarea id="fb-text" class="tk-inp" rows="4" style="width:100%;box-sizing:border-box" placeholder="What happened, what the client said, what was done about it…"></textarea></label>
+  <div style="margin-top:10px;font-size:12px;color:var(--text2)">Uploads <span style="color:var(--text3)">(screenshots, photos, PDFs · max 10 MB each)</span>
+   <label class="tk-btn" style="display:inline-block;cursor:pointer;margin-left:6px">📎 Add files<input id="fb-file" type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="fbPickFiles(this)"></label>
+   <div class="fb-files" id="fb-files"></div></div>
   <div id="fb-m-msg" style="font-size:11px;margin-top:6px"></div>
   <div style="display:flex;gap:8px;margin-top:12px"><button class="tk-btn" id="fb-del" style="display:none;color:var(--sick)" onclick="fbDelete()">Delete</button><span style="flex:1"></span><button class="tk-btn" onclick="fbClose()">Cancel</button><button class="tk-btn pri" id="fb-save" onclick="fbSave()">Save</button></div>
+ </div>
+</div>
+<div class="tk-modal" id="fb-hc-modal" onclick="if(event.target===this)fbHCClose()">
+ <div class="tk-modal-box" style="max-width:860px;width:96vw;max-height:90vh;overflow:auto">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:16px;font-weight:700" id="fb-hc-title"></div><div style="font-size:11px;color:var(--text3)" id="fb-hc-sub"></div></div><button class="tk-x" style="font-size:20px" onclick="fbHCClose()">✕</button></div>
+  <div class="fb-hc-tabs" id="fb-hc-tabs"></div>
+  <div id="fb-hc-body"></div>
  </div>
 </div>
 <div class="tk-modal" id="fb-note-modal" onclick="if(event.target===this)fbNoteClose()">
@@ -27252,7 +27272,7 @@ function cmExport(){
 }
 // ═════════ CAREGIVER FEEDBACK: complaints and applause per caregiver, with scorecards ═════════
 // valeo_cg_feedback/{id}: one feedback entry · valeo_cg_feedback_notes/{key}: scorecard notes ('cg|<name>|<hc>' or 'hc|<hc>')
-var _fb = {list:[], notes:{}, loaded:false, err:'', view:'sheet', type:'complaint', editId:null, noteKey:'', cgs:{}, staff:[], sort:'name'};
+var _fb = {list:[], notes:{}, loaded:false, err:'', view:'sheet', type:'complaint', editId:null, noteKey:'', cgs:{}, staff:[], sort:'name', files:[]};
 var FB_SEV = {minor:5, major:12, critical:25}, FB_APPLAUSE = 6, FB_BASE = 70;
 function fbIsHC(){ return !!(_session && _session.role === 'hc'); }
 function fbCanEdit(){ return !!(_session && _session.role === 'master'); }
@@ -27377,7 +27397,7 @@ function fbRender(){
       + (list.map(function(x){
           var ty = x.type === 'applause' ? '<span class="fb-pill a">👏 Applause</span>' : '<span class="fb-pill c">👎 Complaint</span> <span class="fb-pill ' + (x.sev||'minor') + '">' + ({minor:'Minor',major:'Major',critical:'Critical'}[x.sev] || 'Minor') + '</span>';
           return '<tr' + (fbCanEdit() ? ' style="cursor:pointer" onclick="fbOpen(\'' + x.id + '\')"' : '') + '><td style="white-space:nowrap">' + tkEsc(x.date||'') + '</td><td>' + ty + '</td><td><b>' + tkEsc(x.cg||'') + '</b></td><td>' + tkEsc(x.hc||'') + '</td><td>' + tkEsc(x.cat||'') + '</td>'
-            + '<td class="fb-txt">' + tkEsc(x.text||'') + '</td><td style="font-size:11px">' + tkEsc(x.client||'—') + (x.order ? '<br>#' + tkEsc(x.order) : '') + '</td><td style="font-size:11px">' + tkEsc(x.src||'') + '</td><td style="font-size:11px;color:var(--text3)">' + tkEsc(x.by||'') + '</td></tr>';
+            + '<td class="fb-txt">' + tkEsc(x.text||'') + ((x.files||[]).length ? ' <span class="fb-pill" style="background:var(--bg3);color:var(--text2)" title="Uploads">📎 ' + x.files.length + '</span>' : '') + '</td><td style="font-size:11px">' + tkEsc(x.client||'—') + (x.order ? '<br>#' + tkEsc(x.order) : '') + '</td><td style="font-size:11px">' + tkEsc(x.src||'') + '</td><td style="font-size:11px;color:var(--text3)">' + tkEsc(x.by||'') + '</td></tr>';
         }).join('') || '<tr><td class="tk-empty" colspan="9">' + (_fb.list.length ? 'No feedback matches these filters.' : (fbCanEdit() ? 'No feedback yet. Click + Add feedback to log the first complaint or applause.' : 'No feedback recorded for your caregivers yet.')) + '</td></tr>') + '</tbody>';
   } else if(_fb.view === 'sheet'){
     var rows = fbSheetRows(), ed = fbCanEdit(), fhc = document.getElementById('fb-f-hc').value || fbOwnHC();
@@ -27409,9 +27429,9 @@ function fbRender(){
         return {h:h, avg:avg, grade:avg >= 85 ? 'A' : avg >= 70 ? 'B' : avg >= 50 ? 'C' : 'D', n:L.length, tot:tot, low:low}; })
       .sort(function(a, b){ return a.avg - b.avg; });
     document.getElementById('fb-title').textContent = 'Homecare scorecard · ' + hr.length + ' homecares';
-    document.getElementById('fb-sub').textContent = 'Average of the caregivers\' scores';
+    document.getElementById('fb-sub').textContent = 'Average of the caregivers\' scores · tap a homecare to see all its complaints, applause and uploads';
     tb.innerHTML = '<thead><tr><th>Grade</th><th>Homecare</th><th style="min-width:150px">Score</th><th>Caregivers with feedback</th><th>👏 Applause</th><th>👎 Complaints</th><th>Critical · major · minor</th><th>Caregivers graded C or D</th><th>Notes</th></tr></thead><tbody>'
-      + (hr.map(function(r){ return '<tr><td>' + fbGradeHTML(r.grade) + '</td><td><b>' + tkEsc(r.h) + '</b></td><td>' + fbBar(r.avg) + '</td><td>' + r.n + '</td><td>' + r.tot.a + '</td><td>' + r.tot.c + '</td><td>' + r.tot.cr + ' · ' + r.tot.mj + ' · ' + r.tot.mn + '</td><td style="font-size:11.5px">' + (r.low.length ? tkEsc(r.low.join(', ')) : '<span style="color:var(--text3)">none</span>') + '</td>' + fbNoteCell('hc|' + r.h, r.h) + '</tr>'; }).join('')
+      + (hr.map(function(r){ return '<tr class="fb-hc-row" title="Open all feedback and uploads for ' + tkEsc(r.h) + '" onclick="if(!event.target.closest(\'a,input,button\'))fbHCOpen(\'' + encodeURIComponent(r.h) + '\')"><td>' + fbGradeHTML(r.grade) + '</td><td><b>' + tkEsc(r.h) + '</b></td><td>' + fbBar(r.avg) + '</td><td>' + r.n + '</td><td>' + r.tot.a + '</td><td>' + r.tot.c + '</td><td>' + r.tot.cr + ' · ' + r.tot.mj + ' · ' + r.tot.mn + '</td><td style="font-size:11.5px">' + (r.low.length ? tkEsc(r.low.join(', ')) : '<span style="color:var(--text3)">none</span>') + '</td>' + fbNoteCell('hc|' + r.h, r.h) + '</tr>'; }).join('')
          || '<tr><td class="tk-empty" colspan="9">No feedback in this period.</td></tr>') + '</tbody>';
   }
 }
@@ -27497,6 +27517,7 @@ function fbOpen(id, pre){
   document.getElementById('fb-client').value = x ? x.client || '' : '';
   document.getElementById('fb-order').value = x ? x.order || '' : '';
   document.getElementById('fb-text').value = x ? x.text || '' : '';
+  _fb.files = x && x.files ? x.files.slice() : []; fbFilesRender();
   document.getElementById('fb-del').style.display = x ? '' : 'none';
   document.getElementById('fb-m-msg').textContent = '';
   document.getElementById('fb-modal').classList.add('show');
@@ -27516,6 +27537,7 @@ async function fbSave(){
     if(!_db) await initFirebase(); if(!_db) throw new Error('database not available');
     var id = _fb.editId || ('f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
     var old = _fb.editId ? _fb.list.find(function(y){ return y.id === id; }) : null; if(old && old.created) v.created = old.created; else v.created = v.at;
+    v.files = await fbPersistFiles(id);
     await _db.collection('valeo_cg_feedback').doc(id).set(v);
     _fb.list = _fb.list.filter(function(y){ return y.id !== id; }).concat([Object.assign({id:id}, v)]);
     fbClose(); fbFillCGFilter(); fbRender(); tkToast(_fb.type === 'applause' ? '👏 Applause saved' : '👎 Complaint saved');
@@ -27527,6 +27549,108 @@ async function fbDelete(){
   try{ await _db.collection('valeo_cg_feedback').doc(_fb.editId).delete(); _fb.list = _fb.list.filter(function(y){ return y.id !== _fb.editId; }); fbClose(); fbRender(); tkToast('Feedback deleted'); }
   catch(e){ document.getElementById('fb-m-msg').textContent = 'Could not delete: ' + (e && e.message || e); }
 }
+// ── uploads on a feedback entry: small files inside the doc, bigger ones in Firebase Storage ──
+var FB_FILE_MAX = 10 * 1024 * 1024, FB_INLINE_EACH = 250 * 1024, FB_INLINE_TOTAL = 650 * 1024;
+async function fbPickFiles(input){
+  var fs = [].slice.call(input.files || []); input.value = '';
+  var m = document.getElementById('fb-m-msg'); m.textContent = '';
+  for(var i = 0; i < fs.length; i++){
+    var f = fs[i];
+    if(f.size > FB_FILE_MAX){ m.style.color = 'var(--sick)'; m.textContent = f.name + ' is ' + lvKB(f.size) + ': files must be under 10 MB.'; continue; }
+    try{
+      var shrunk = await lvShrinkImage(f), data = shrunk || await lvReadDataURL(f);
+      var bytes = Math.round((data.length - (data.indexOf(',') + 1)) * 3 / 4);
+      _fb.files.push({name:f.name, type:shrunk ? 'image/jpeg' : (f.type || 'application/octet-stream'), size:bytes, data:data, _new:true});
+    }catch(e){ m.style.color = 'var(--sick)'; m.textContent = 'Could not read ' + f.name; }
+  }
+  fbFilesRender();
+}
+function fbFilesRender(){
+  var el = document.getElementById('fb-files'); if(!el) return;
+  el.innerHTML = (_fb.files || []).map(function(f, i){
+    return '<span class="fb-file" title="' + tkEsc(f.name) + '">' + (/^image\//.test(f.type) ? '🖼' : '📄') + ' <span>' + tkEsc(f.name) + '</span> · ' + lvKB(f.size || 0)
+      + ' <button class="tk-x" onclick="event.stopPropagation();_fb.files.splice(' + i + ',1);fbFilesRender()">✕</button></span>';
+  }).join('');
+}
+async function fbPersistFiles(id){
+  var out = [], inl = 0;
+  (_fb.files || []).forEach(function(f){ if(!f._new && f.mode === 'inline') inl += f.size || 0; });
+  for(var i = 0; i < (_fb.files || []).length; i++){
+    var f = _fb.files[i];
+    if(!f._new){ out.push(f); continue; }
+    if(f.size <= FB_INLINE_EACH && inl + f.size <= FB_INLINE_TOTAL){ inl += f.size; out.push({name:f.name, type:f.type, size:f.size, mode:'inline', data:f.data}); continue; }
+    var st = lvStorage(); if(!st) throw new Error(f.name + ' is too big to keep without Firebase Storage. Attach a smaller file.');
+    var path = 'cg-feedback/' + id + '_' + Date.now().toString(36) + i + '_' + String(f.name).replace(/[^A-Za-z0-9._-]/g, '_');
+    var snap = await st.ref(path).putString(f.data, 'data_url');
+    out.push({name:f.name, type:f.type, size:f.size, mode:'storage', url:await snap.ref.getDownloadURL(), path:path});
+  }
+  return out;
+}
+function fbFileSrc(f){ return f ? (f.mode === 'storage' ? f.url : f.data) : ''; }
+function fbViewFile(id, i){
+  var x = _fb.list.find(function(y){ return y.id === id; }), f = x && (x.files || [])[i], src = fbFileSrc(f); if(!src) return;
+  if(f.mode === 'storage'){ window.open(src, '_blank'); return; }
+  var w = window.open('', '_blank'); if(!w){ alert('Please allow pop-ups to view the file.'); return; }
+  var body = /^image\//.test(f.type) ? '<img src="' + src + '" style="max-width:100%;height:auto">' : '<iframe src="' + src + '" style="border:0;width:100%;height:100vh"></iframe>';
+  w.document.write('<title>' + tkEsc(f.name || 'file') + '</title><body style="margin:0;background:#111">' + body + '</body>'); w.document.close();
+}
+function fbFileTile(x, i){
+  var f = x.files[i], src = fbFileSrc(f), img = /^image\//.test(f.type) && src;
+  return '<span class="fb-thumb" title="' + tkEsc(f.name) + ' · ' + tkEsc(x.cg || '') + ' · ' + tkEsc(x.date || '') + '" onclick="fbViewFile(\'' + x.id + '\',' + i + ')"'
+    + (img ? ' style="background-image:url(\'' + String(src).replace(/'/g, '%27') + '\')"' : '') + '>' + (img ? '' : '📄<br>' + tkEsc(String(f.name).slice(0, 18))) + '</span>';
+}
+
+// ── homecare drill-down: every complaint, applause and upload for one homecare ──
+var _fbHC = {h:'', tab:'complaint'};
+function fbHCOpen(h){ _fbHC.h = decodeURIComponent(h); _fbHC.tab = 'complaint'; fbHCRender(); document.getElementById('fb-hc-modal').classList.add('show'); }
+function fbHCClose(){ document.getElementById('fb-hc-modal').classList.remove('show'); }
+function fbHCTab(t){ _fbHC.tab = t; fbHCRender(); }
+function fbHCCx(h){
+  // complaints logged on the Complaints tab for the same homecare (when that tab's data is loaded)
+  if(typeof _cxData === 'undefined' || !_cxData.length) return [];
+  return _cxData.filter(function(r){ return r.type !== 'commendation' && tkHCMatch(r.homecare || '', h) && fbInPeriod(r.date); })
+    .sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+}
+function fbHCRender(){
+  var h = _fbHC.h, all = fbFiltered(true).filter(function(x){ return tkHCMatch(x.hc, h); });
+  var comp = all.filter(function(x){ return x.type !== 'applause'; }), app = all.filter(function(x){ return x.type === 'applause'; });
+  var withF = all.filter(function(x){ return (x.files || []).length; }), nF = withF.reduce(function(t, x){ return t + x.files.length; }, 0);
+  var byCG = {}; all.forEach(function(x){ var k = fbKey(x.cg, ''); (byCG[k] = byCG[k] || []).push(x); });
+  var ks = Object.keys(byCG), avg = ks.length ? Math.round(ks.reduce(function(t, k){ return t + fbScore(byCG[k]).score; }, 0) / ks.length) : FB_BASE;
+  var s = {score:avg, grade:avg >= 85 ? 'A' : avg >= 70 ? 'B' : avg >= 50 ? 'C' : 'D'};   // same as the scorecard: average of the caregivers' scores
+  var cx = fbHCCx(h), per = document.getElementById('fb-f-period');
+  document.getElementById('fb-hc-title').textContent = h;
+  document.getElementById('fb-hc-sub').textContent = (per ? per.options[per.selectedIndex].text : '') + ' · score ' + s.score + ' (' + s.grade + ') · ' + comp.length + ' complaints · ' + app.length + ' applause · ' + nF + ' uploads';
+  var tabs = [['complaint', '👎 Complaints (' + comp.length + ')'], ['applause', '👏 Applause (' + app.length + ')'], ['uploads', '📎 Uploads (' + nF + ')'], ['all', 'All (' + all.length + ')']];
+  if(cx.length) tabs.push(['cx', '📋 Complaints tab (' + cx.length + ')']);
+  document.getElementById('fb-hc-tabs').innerHTML = tabs.map(function(t){ return '<button class="' + (_fbHC.tab === t[0] ? 'on' : '') + '" onclick="fbHCTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('')
+    + '<span style="flex:1"></span>' + (fbCanEdit() ? '<button onclick="fbHCClose();fbOpen(null,{hc:_fbHC.h,type:\'complaint\'})">+ Add feedback</button>' : '');
+  var body = document.getElementById('fb-hc-body'), ed = fbCanEdit();
+  var card = function(x){
+    var ty = x.type === 'applause' ? '<span class="fb-pill a">👏 Applause</span>' : '<span class="fb-pill c">👎 Complaint</span> <span class="fb-pill ' + (x.sev || 'minor') + '">' + ({minor:'Minor', major:'Major', critical:'Critical'}[x.sev] || 'Minor') + '</span>';
+    return '<div class="fb-ent"><div class="fb-ent-h">' + ty + ' <b>' + tkEsc(x.cg || '') + '</b> <span style="color:var(--text3)">' + tkEsc(x.date || '') + ' · ' + tkEsc(x.cat || '') + ' · ' + tkEsc(x.src || '') + '</span>'
+      + '<span style="flex:1"></span>' + (ed ? '<a href="#" style="font-size:11px;color:var(--accent)" onclick="event.preventDefault();fbHCClose();fbOpen(\'' + x.id + '\')">edit</a>' : '') + '</div>'
+      + '<div style="font-size:12.5px;line-height:1.55;white-space:pre-wrap">' + tkEsc(x.text || '') + '</div>'
+      + ((x.client || x.order) ? '<div style="font-size:11px;color:var(--text3);margin-top:4px">' + tkEsc(x.client || '') + (x.order ? ' · #' + tkEsc(x.order) : '') + '</div>' : '')
+      + ((x.files || []).length ? '<div class="fb-files">' + x.files.map(function(f, i){ return fbFileTile(x, i); }).join('') + '</div>' : '')
+      + '</div>';
+  };
+  var empty = function(t){ return '<div class="tk-empty" style="padding:24px;text-align:center;color:var(--text3)">' + t + '</div>'; };
+  if(_fbHC.tab === 'uploads'){
+    body.innerHTML = nF ? '<div class="fb-files" style="gap:10px">' + withF.map(function(x){ return x.files.map(function(f, i){ return fbFileTile(x, i); }).join(''); }).join('') + '</div>'
+      + '<div style="font-size:11px;color:var(--text3);margin-top:8px">Tap a file to open it. Hover to see the caregiver and date.</div>' : empty('No uploads for this homecare in this period.');
+  } else if(_fbHC.tab === 'cx'){
+    body.innerHTML = cx.map(function(r){
+      return '<div class="fb-ent"><div class="fb-ent-h"><span class="fb-pill c">' + tkEsc(r.severity || '') + '</span> <b>' + tkEsc(r.caregiver || '') + '</b> <span style="color:var(--text3)">' + tkEsc(r.date || '') + ' · ' + tkEsc(r.category || '') + ' · ' + tkEsc(r.status || 'Open') + ' · ' + tkEsc(r.finding || 'Pending') + '</span></div>'
+        + '<div style="font-size:12.5px;line-height:1.55;white-space:pre-wrap">' + tkEsc(r.description || '') + '</div>'
+        + (r.action ? '<div style="font-size:11.5px;color:var(--text2);margin-top:4px"><b>Action:</b> ' + tkEsc(r.action) + '</div>' : '') + '</div>';
+    }).join('') || empty('Nothing on the Complaints tab for this homecare.');
+  } else {
+    var L = _fbHC.tab === 'complaint' ? comp : _fbHC.tab === 'applause' ? app : all;
+    body.innerHTML = L.map(card).join('') || empty('Nothing here for this homecare in this period.');
+  }
+}
+
 // ── scorecard notes ──
 function fbNoteOpen(key, label){
   key = decodeURIComponent(key); label = decodeURIComponent(label); _fb.noteKey = key;
